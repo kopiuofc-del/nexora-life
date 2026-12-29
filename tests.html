@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang='pt-BR'>
+<head>
+  <meta charset='utf-8' />
+  <meta name='viewport' content='width=device-width, initial-scale=1' />
+  <title>NEXORA LIFE — testes do motor</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #05050a; color: #e9e9f5; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+    h1 { font-size: 15px; letter-spacing: .12em; color: #c4b5fd; margin: 0 0 18px; }
+    .line { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .ok { color: #4ade80; }
+    .fail { color: #f87171; }
+    .summary { margin-top: 18px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>NEXORA LIFE — TESTES DO MOTOR</h1>
+  <div id='out'></div>
+  <div class='summary' id='summary'></div>
+
+  <script src='js/engine/complexity.js'></script>
+  <script src='js/engine/scheduler.js'></script>
+  <script>
+    (function () {
+      const out = document.getElementById('out');
+      let passou = 0;
+      let falhou = 0;
+
+      function teste(nome, fn) {
+        let ok = false;
+        let detalhe = '';
+
+        try {
+          const r = fn();
+          ok = r === true;
+          if (!ok) detalhe = ' -> ' + JSON.stringify(r);
+        } catch (e) {
+          detalhe = ' -> erro: ' + e.message;
+        }
+
+        const div = document.createElement('div');
+        div.className = 'line ' + (ok ? 'ok' : 'fail');
+        div.textContent = (ok ? 'PASS ' : 'FAIL ') + nome + detalhe;
+        out.appendChild(div);
+
+        if (ok) passou++; else falhou++;
+      }
+
+      const C = window.Nexora.complexity;
+      const S = window.Nexora.scheduler;
+
+      /* complexidade e xp */
+      teste('xp(60, 4) = 72', function () { return C.xp(60, 4) === 72; });
+      teste('xp(90, 5) = 180', function () { return C.xp(90, 5) === 180; });
+      teste('xp(15, 1) = 5', function () { return C.xp(15, 1) === 5; });
+      teste('xp(0, 5) = 0', function () { return C.xp(0, 5) === 0; });
+      teste('nivel fora da faixa vira 1..5', function () {
+        return C.limitar(9) === 5 && C.limitar(0) === 1 && C.limitar('abc') === 3;
+      });
+
+      /* agenda */
+      const TERCA = [{ dia: 2, inicio: '08:00', fim: '10:00' }];
+
+      teste('tarefa cabe inteira no bloco', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 120, complexidade: 3 }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos.length === 1 &&
+          r.blocos[0].data === '2026-12-29' &&
+          r.blocos[0].inicio === '08:00' &&
+          r.blocos[0].fim === '10:00' &&
+          r.semTempo.length === 0;
+      });
+
+      teste('tarefa maior que o bloco divide em duas semanas', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 180, complexidade: 3 }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 14 }
+        );
+        return r.blocos.length === 2 &&
+          r.blocos[0].data === '2026-12-29' &&
+          r.blocos[0].minutos === 120 &&
+          r.blocos[1].data === '2027-01-05' &&
+          r.blocos[1].minutos === 60 &&
+          r.blocos[1].fim === '09:00';
+      });
+
+      teste('prazo e respeitado', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 180, complexidade: 3, prazo: '2026-12-29' }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 14 }
+        );
+        return r.blocos.length === 1 && r.semTempo.length === 1 && r.semTempo[0] === 't1';
+      });
+
+      teste('prazo vence prioridade', function () {
+        const r = S.planejar(
+          [
+            { id: 'sem', titulo: 'Sem prazo', minutos: 120, complexidade: 3, prioridade: 3 },
+            { id: 'com', titulo: 'Com prazo', minutos: 60, complexidade: 3, prazo: '2026-12-29', prioridade: 1 }
+          ],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos[0].tarefaId === 'com' &&
+          r.blocos[0].inicio === '08:00' &&
+          r.blocos[0].fim === '09:00' &&
+          r.blocos[1].tarefaId === 'sem' &&
+          r.blocos[1].inicio === '09:00';
+      });
+
+      teste('sem disponibilidade nada e agendado', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 30, complexidade: 2 }],
+          [],
+          { hoje: '2026-12-29', horizonteDias: 7 }
+        );
+        return r.blocos.length === 0 && r.semTempo.length === 1;
+      });
+
+      teste('tarefa feita e ignorada', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 30, complexidade: 2, feito: true }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos.length === 0 && r.semTempo.length === 0;
+      });
+
+      const resumo = document.getElementById('summary');
+      resumo.textContent = passou + ' passaram, ' + falhou + ' falharam';
+      resumo.className = 'summary ' + (falhou ? 'fail' : 'ok');
+    })();
+  </script>
+</body>
+</html>
