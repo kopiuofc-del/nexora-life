@@ -3,11 +3,15 @@
 """NEXORA LIFE - back-end.
 
 Somente biblioteca padrao: sem pip, sem venv, sem internet.
-Banco SQLite em server/nexora.db. Tambem serve o front-end da pasta raiz.
+Banco SQLite em server/nexora.db. Tambem serve o front-end da raiz.
 
     python server/app.py
-    python server/app.py --porta 9000
+    python server/app.py --porta 9000 --host 0.0.0.0
     python server/app.py --teste
+
+Variavel de ambiente opcional:
+    NEXORA_ORIGEM  origem liberada para CORS, ex: https://kopiuofc-del.github.io
+                   vazio por padrao, sem CORS
 """
 
 import base64
@@ -18,6 +22,7 @@ import mimetypes
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import sys
 import threading
@@ -31,6 +36,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 BANCO = os.path.join(AQUI, 'nexora.db')
 
 PORTA_PADRAO = 8000
+HOST_PADRAO = '127.0.0.1'
+ORIGEM_CORS = os.environ.get('NEXORA_ORIGEM', '').strip()
+
 ITERACOES = 200000
 DIAS_SESSAO = 30
 LIMITE_CORPO = 512 * 1024
@@ -133,9 +141,16 @@ def criar_banco():
             'CREATE TABLE IF NOT EXISTS estados ('
             '  usuario_id TEXT PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,'
             '  conteudo TEXT NOT NULL,'
-            '  atualizado_em TEXT NOT NULL'
+            '  atualizado_em TEXT NOT NULL,'
+            '  revisao INTEGER NOT NULL DEFAULT 0'
             ');'
         )
+
+        # Bancos antigos nao tem a coluna revisao.
+        colunas = [linha[1] for linha in con.execute('PRAGMA table_info(estados)')]
+        if 'revisao' not in colunas:
+            con.execute('ALTER TABLE estados ADD COLUMN revisao INTEGER NOT NULL DEFAULT 0')
+
         con.commit()
     finally:
         con.close()
@@ -204,10 +219,15 @@ def caminho_seguro(caminho):
 # ------------------------------------------------------------------ servidor
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'NexoraLife/2.0'
+    server_version = 'NexoraLife/2.1'
     protocol_version = 'HTTP/1.1'
 
     # -------- respostas --------
+
+    def cors(self):
+        if ORIGEM_CORS:
+            self.send_header('Access-Control-Allow-Origin', ORIGEM_CORS)
+            self.send_header('Vary', 'Origin')
 
     def responder(self, codigo, dados):
         corpo = json.dumps(dados, ensure_ascii=False).encode('utf-8')
@@ -215,10 +235,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(corpo)))
         self.send_header('Cache-Control', 'no-store')
+        self.cors()
         self.end_headers()
         try:
             self.wfile.write(corpo)
         except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def falha_interna(self, erro):
+        # Nunca revela detalhe interno para o cliente.
+        print('[NEXORA] erro interno em %s: %s' % (self.command, type(erro).__name__))
+        try:
+            self.responder(500, {'erro': 'Erro interno'})
+        except Exception:
             pass
 
     def ler_json(self):
@@ -252,9 +281,52 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return usuario_por_token(token)
 
-    # -------- rotas --------
+    # -------- entrada --------
 
     def do_GET(self):
+        try:
+            self.rota_get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as erro:
+            self.falha_interna(erro)
+
+    def do_POST(self):
+        try:
+            self.rota_post()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as erro:
+            self.falha_interna(erro)
+
+    def do_PUT(self):
+        try:
+            self.rota_put()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as erro:
+            self.falha_interna(erro)
+
+    def do_DELETE(self):
+        try:
+            self.rota_delete()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as erro:
+            self.falha_interna(erro)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header('Allow', 'GET, POST, PUT, DELETE, OPTIONS')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+        self.send_header('Content-Length', '0')
+        self.cors()
+        self.end_headers()
+
+    # -------- rotas --------
+
+    def rota_get(self):
         caminho = urlparse(self.path).path
 
         if caminho == '/api/health':
@@ -274,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
 
         return self.servir_arquivo(caminho)
 
-    def do_POST(self):
+    def rota_post(self):
         caminho = urlparse(self.path).path
 
         if caminho == '/api/auth/registrar':
@@ -288,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
 
         return self.responder(404, {'erro': 'Rota desconhecida'})
 
-    def do_PUT(self):
+    def rota_put(self):
         caminho = urlparse(self.path).path
 
         if caminho == '/api/estado':
@@ -296,19 +368,13 @@ class Handler(BaseHTTPRequestHandler):
 
         return self.responder(404, {'erro': 'Rota desconhecida'})
 
-    def do_DELETE(self):
+    def rota_delete(self):
         caminho = urlparse(self.path).path
 
         if caminho == '/api/conta':
             return self.rota_excluir_conta()
 
         return self.responder(404, {'erro': 'Rota desconhecida'})
-
-    def do_OPTIONS(self):
-        self.send_response(204)
-        self.send_header('Allow', 'GET, POST, PUT, DELETE, OPTIONS')
-        self.send_header('Content-Length', '0')
-        self.end_headers()
 
     # -------- auth --------
 
@@ -343,6 +409,8 @@ class Handler(BaseHTTPRequestHandler):
             )
             token = abrir_sessao(con, usuario_id)
             con.commit()
+        except sqlite3.IntegrityError:
+            return self.responder(409, {'erro': 'Esse email ja tem conta. Tenta entrar.'})
         finally:
             con.close()
 
@@ -409,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
         con = conectar()
         try:
             linha = con.execute(
-                'SELECT conteudo, atualizado_em FROM estados WHERE usuario_id = ?',
+                'SELECT conteudo, atualizado_em, revisao FROM estados WHERE usuario_id = ?',
                 (usuario['id'],),
             ).fetchone()
         finally:
@@ -420,6 +488,7 @@ class Handler(BaseHTTPRequestHandler):
                 'usuario': usuario,
                 'estado': None,
                 'atualizado_em': None,
+                'revisao': 0,
             })
 
         try:
@@ -431,6 +500,7 @@ class Handler(BaseHTTPRequestHandler):
             'usuario': usuario,
             'estado': estado,
             'atualizado_em': linha['atualizado_em'],
+            'revisao': linha['revisao'],
         })
 
     def rota_salvar_estado(self):
@@ -450,18 +520,53 @@ class Handler(BaseHTTPRequestHandler):
         if len(conteudo) > LIMITE_ESTADO:
             return self.responder(413, {'erro': 'Estado grande demais'})
 
+        revisao_informada = dados.get('revisao')
+        try:
+            revisao_informada = int(revisao_informada) if revisao_informada is not None else None
+        except (TypeError, ValueError):
+            return self.responder(400, {'erro': 'Revisao invalida'})
+
         agora = agora_iso()
         con = conectar()
         try:
-            con.execute(
-                'INSERT OR REPLACE INTO estados (usuario_id, conteudo, atualizado_em) VALUES (?, ?, ?)',
-                (usuario['id'], conteudo, agora),
-            )
+            atual = con.execute(
+                'SELECT revisao, conteudo, atualizado_em FROM estados WHERE usuario_id = ?',
+                (usuario['id'],),
+            ).fetchone()
+
+            if atual is None:
+                nova = 1
+                con.execute(
+                    'INSERT INTO estados (usuario_id, conteudo, atualizado_em, revisao) VALUES (?, ?, ?, ?)',
+                    (usuario['id'], conteudo, agora, nova),
+                )
+            else:
+                # Cliente antigo, sem revisao, sobrescreve como antes.
+                if revisao_informada is not None and revisao_informada != atual['revisao']:
+                    remoto = None
+                    try:
+                        remoto = json.loads(atual['conteudo'])
+                    except ValueError:
+                        remoto = None
+
+                    return self.responder(409, {
+                        'erro': 'Conflito',
+                        'revisao': atual['revisao'],
+                        'atualizado_em': atual['atualizado_em'],
+                        'estado': remoto,
+                    })
+
+                nova = atual['revisao'] + 1
+                con.execute(
+                    'UPDATE estados SET conteudo = ?, atualizado_em = ?, revisao = ? WHERE usuario_id = ?',
+                    (conteudo, agora, nova, usuario['id']),
+                )
+
             con.commit()
         finally:
             con.close()
 
-        return self.responder(200, {'ok': True, 'atualizado_em': agora})
+        return self.responder(200, {'ok': True, 'atualizado_em': agora, 'revisao': nova})
 
     def rota_excluir_conta(self):
         usuario = self.usuario_da_sessao()
@@ -497,6 +602,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', tipo)
         self.send_header('Content-Length', str(len(corpo)))
         self.send_header('Cache-Control', 'no-store')
+        self.cors()
         self.end_headers()
 
         try:
@@ -532,6 +638,8 @@ def autoteste():
         falhas.append('travessia de diretorio foi liberada')
     if caminho_seguro('/') is None:
         falhas.append('raiz deveria virar index.html')
+    if caminho_seguro('/.git/config') is not None:
+        falhas.append('dotfile foi liberado')
 
     if falhas:
         print('FALHAS:')
@@ -539,8 +647,15 @@ def autoteste():
             print(' - ' + f)
         return 1
 
-    print('Autoteste do back-end: 9 de 9 passaram.')
+    print('Autoteste do back-end: 10 de 10 passaram.')
     return 0
+
+
+def ip_local():
+    try:
+        return socket.gethostbyname(socket.gethostname())
+    except OSError:
+        return None
 
 
 def main():
@@ -555,12 +670,20 @@ def main():
             print('Porta invalida.')
             return 1
 
+    host = HOST_PADRAO
+    if '--host' in sys.argv:
+        try:
+            host = sys.argv[sys.argv.index('--host') + 1]
+        except IndexError:
+            print('Host invalido.')
+            return 1
+
     criar_banco()
 
     servidor = None
     for _ in range(20):
         try:
-            servidor = ThreadingHTTPServer(('127.0.0.1', porta), Handler)
+            servidor = ThreadingHTTPServer((host, porta), Handler)
             break
         except OSError:
             porta += 1
@@ -575,6 +698,16 @@ def main():
     print('  NEXORA LIFE rodando em ' + endereco)
     print('  Back-end ativo: contas e sincronizacao')
     print('  Banco: ' + BANCO)
+
+    if host == '0.0.0.0':
+        ip = ip_local()
+        if ip:
+            print('  Na rede local: http://%s:%d/' % (ip, porta))
+        print('  Atencao: a porta esta aberta para a rede local.')
+
+    if ORIGEM_CORS:
+        print('  CORS liberado para: ' + ORIGEM_CORS)
+
     print('  Ctrl+C ou feche esta janela para parar.')
     print('')
 

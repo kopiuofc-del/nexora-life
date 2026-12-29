@@ -1,12 +1,14 @@
 /* Service worker do NEXORA LIFE: guarda o app para funcionar sem internet. */
 
-const CACHE = 'nexora-life-v1';
+const CACHE = 'nexora-life-v2';
 
 const ARQUIVOS = [
   './',
   './index.html',
   './css/style.css',
+  './css/conta.css',
   './js/store.js',
+  './js/sync.js',
   './js/game.js',
   './js/app.js',
   './js/engine/complexity.js',
@@ -39,20 +41,39 @@ self.addEventListener('activate', function (evento) {
 
 // Rede primeiro, cache como reserva: atualiza quando tem internet, funciona quando nao tem.
 self.addEventListener('fetch', function (evento) {
-  if (evento.request.method !== 'GET') return;
+  const pedido = evento.request;
+
+  if (pedido.method !== 'GET') return;
+
+  const url = new URL(pedido.url);
+
+  // Outra origem: deixa passar sem interferir.
+  if (url.origin !== self.location.origin) return;
+
+  // API: sempre rede, nunca cache. Estado desatualizado aqui seria pior que erro.
+  if (url.pathname.indexOf('/api/') === 0) return;
 
   evento.respondWith(
-    fetch(evento.request)
+    fetch(pedido)
       .then(function (resposta) {
-        const copia = resposta.clone();
-        caches.open(CACHE).then(function (cache) {
-          cache.put(evento.request, copia);
-        });
+        if (resposta && resposta.status === 200) {
+          const copia = resposta.clone();
+          caches.open(CACHE).then(function (cache) { cache.put(pedido, copia); });
+        }
         return resposta;
       })
       .catch(function () {
-        return caches.match(evento.request).then(function (salvo) {
-          return salvo || caches.match('./index.html');
+        return caches.match(pedido).then(function (salvo) {
+          if (salvo) return salvo;
+
+          // So uma navegacao aceita o index.html como resposta.
+          // CSS e JS pedindo HTML quebraria a pagina.
+          if (pedido.mode === 'navigate') return caches.match('./index.html');
+
+          return new Response('', {
+            status: 504,
+            statusText: 'Offline'
+          });
         });
       })
   );
