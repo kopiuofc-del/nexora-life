@@ -2,12 +2,16 @@
 
 Plataforma de gestao pessoal gamificada. Identidade preta, roxa e azul neon.
 
-Escopo v1 em [`docs/PLANO.md`](docs/PLANO.md) e definicao v2 em [`docs/PRODUTO.md`](docs/PRODUTO.md).
+- Escopo v1: [`docs/PLANO.md`](docs/PLANO.md)
+- Definicao v2, com conta e back-end: [`docs/PRODUTO.md`](docs/PRODUTO.md)
+- Estrutura: dados, telas, textos e criterios de aceite: [`docs/ESTRUTURA.md`](docs/ESTRUTURA.md)
+- Mapa de imagens: [`docs/IMAGENS.md`](docs/IMAGENS.md)
 
 ## Estado
 
 Base jogavel: missoes, habitos, XP, niveis, sequencia e backup em JSON.
 Motor de complexidade e de agenda prontos, ainda sem tela.
+Marca em SVG e favicon.
 
 ## Rodar local
 
@@ -38,8 +42,11 @@ js/app.js                 interface e eventos
 js/engine/complexity.js   complexidade e conversao em XP
 js/engine/scheduler.js    encaixe das tarefas na semana
 tests.html                testes do motor
+assets/img/brand/         marca e favicon em SVG
 docs/PLANO.md             escopo v1
 docs/PRODUTO.md           definicao v2, com conta e back-end
+docs/ESTRUTURA.md         dados, telas, textos, criterios
+docs/IMAGENS.md           mapa de imagens
 ```
 
 ## Proximas fases
