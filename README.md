@@ -2,6 +2,8 @@
 
 Plataforma de gestao pessoal gamificada. Identidade preta, roxa e azul neon.
 
+Escopo completo, arquitetura e fases em [`docs/PLANO.md`](docs/PLANO.md).
+
 ## Fase atual
 
 Missoes, habitos, XP, niveis, sequencia e backup.
@@ -38,11 +40,13 @@ css/style.css     identidade visual
 js/store.js       leitura, escrita, backup e validacao dos dados
 js/game.js        regras de XP e nivel
 js/app.js         interface e eventos
+docs/PLANO.md     escopo, arquitetura e fases
 ```
 
 ## Proximas fases
 
-1. Metas e projetos de longo prazo
-2. Painel do dia: rotina, agenda e foco
+1. Painel do dia: rotina, foco e fechamento do dia
+2. Metas e projetos de longo prazo
 3. Financas
 4. IA local (Ollama) com backend Python
+5. PWA e publicacao
