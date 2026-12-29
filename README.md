@@ -24,35 +24,40 @@ Serve app e API em `http://localhost:8000` e abre o navegador. Cria `server/nexo
 ## Regras de jogo
 
 - XP da tarefa = minutos x complexidade. 30 min nivel 3 = 90 XP. 60 min nivel 5 = 300 XP.
-- Nivel: 400 XP para sair do nivel 1, mais 200 por nivel seguinte. A curva e 4x a anterior.
-- XP salvo antes dessa mudanca e multiplicado por 4 ao carregar, para preservar o nivel.
+- Nivel: 400 XP para sair do nivel 1, mais 200 por nivel seguinte.
+- XP salvo antes da escala nova e multiplicado por 4 ao carregar, para preservar o nivel.
 - Habito vale XP uma vez por dia e soma sequencia.
+- A sequencia do habito e calculada pelo historico de dias cumpridos, nao por um contador solto.
 
 ## Estado
 
 - onboarding com perfil (so estudo, so trabalho, os dois), plano manual ou gerado e disponibilidade
-- agenda dos proximos 7 dias montada pelo motor de encaixe
-- tela de hoje com proximo bloco, blocos do dia e habitos
-- tarefas com minutos, complexidade de 1 a 5, prioridade e prazo
-- XP, niveis e sequencia de habitos
-- progresso com grafico de XP dos ultimos 7 dias
+- tela de hoje com saudacao, proximo bloco, tempo planejado, tarefas feitas e XP da semana
+- agenda dos proximos 7 dias com pausa de 5 min entre blocos
+- tarefas com titulo, descricao, minutos, complexidade de 1 a 5, prioridade, prazo e etiquetas
+- estados de tarefa: pendente, em andamento, pausada, concluida, cancelada
+- editar, duplicar, excluir, concluir e reabrir tarefa
+- buscar por texto e filtrar por estado
+- tarefas atrasadas com opcao de reorganizar
+- habitos com frequencia diaria, dias especificos ou semanal
+- desfazer habito cumprido, devolvendo o XP
+- registro de XP por evento, com o valor exato creditado em cada tarefa
+- progresso com grafico de 7, 30 e 90 dias
 - ajustes de perfil e disponibilidade, backup em JSON
 - PWA instalavel com funcionamento offline
-- conta com email e senha, sessao por token e sincronizacao entre aparelhos
-- selo de sincronizacao no topo: PENDENTE, SINCRONIZANDO, SINCRONIZADO, SEM SYNC ou CONFLITO
-- conflito de sincronizacao resolvido pelo usuario, sem sobrescrever em silencio
+- conta com email e senha, sincronizacao entre aparelhos e resolucao de conflito
 
 ## Testes
 
-- `tests.html` no navegador: motor de XP, agenda e gerador de plano (25 casos)
-- `python server/app.py --teste`: hash, validacao de email e bloqueio de caminho (10 checagens)
+- `tests.html` no navegador: 39 casos do motor, do habito e da migracao
+- `python server/app.py --teste`: 10 checagens do back-end
 
 ## Estrutura
 
 ```
 index.html
 manifest.webmanifest       instalacao como app
-sw.js                      cache offline, versao v2
+sw.js                      cache offline, versao v3
 server/app.py              back-end: API, banco SQLite, sessao
 server/nexora.db           banco local, fora do git
 run.py                     atalho para subir o servidor
@@ -61,7 +66,7 @@ css/style.css              identidade visual
 css/conta.css              tela de conta e selo de sync
 js/store.js                leitura, escrita, validacao, migracao e backup
 js/sync.js                 cliente da API: conta, sync e conflito
-js/game.js                 niveis, datas e formatacao
+js/game.js                 niveis, datas e sequencia de habito
 js/app.js                  onboarding, telas e eventos
 js/engine/complexity.js    complexidade e conversao em XP
 js/engine/scheduler.js     encaixe das tarefas na semana
@@ -73,7 +78,7 @@ docs/                      escopo, produto, estrutura, imagens, execucao e backe
 
 ## Proximas fases
 
-1. Fase 1: edicao de tarefa, estados, desfazer habito, registro de XP, metas e projetos
+1. Fase 2: metas e projetos
 2. Fase 3: Nexora AI local via Ollama
 3. Fase 4: exportacao ICS e calendario
 4. Fase 5: producao

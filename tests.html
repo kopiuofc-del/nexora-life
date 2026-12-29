@@ -18,6 +18,7 @@
   <div id='out'></div>
   <div class='summary' id='summary'></div>
 
+  <script src='js/store.js'></script>
   <script src='js/game.js'></script>
   <script src='js/engine/complexity.js'></script>
   <script src='js/engine/scheduler.js'></script>
@@ -48,6 +49,7 @@
         if (ok) passou++; else falhou++;
       }
 
+      const ST = window.Nexora.store;
       const G = window.Nexora.game;
       const C = window.Nexora.complexity;
       const S = window.Nexora.scheduler;
@@ -166,6 +168,88 @@
           { hoje: '2026-12-29', horizonteDias: 1 }
         );
         return r.blocos.length === 1 && r.blocos[0].minutos === 480 && r.semTempo.length === 1;
+      });
+
+      /* estados de tarefa na agenda */
+      teste('tarefa pausada fica fora da agenda', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 30, estado: 'pausada' }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos.length === 0 && r.semTempo.length === 0;
+      });
+
+      teste('tarefa cancelada fica fora da agenda', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 30, estado: 'cancelada' }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos.length === 0 && r.semTempo.length === 0;
+      });
+
+      teste('tarefa em andamento entra na agenda', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 30, estado: 'em_andamento' }],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3 }
+        );
+        return r.blocos.length === 1;
+      });
+
+      teste('intervalo entre blocos e aplicado', function () {
+        const r = S.planejar(
+          [
+            { id: 't1', titulo: 'A', minutos: 30, estado: 'pendente' },
+            { id: 't2', titulo: 'B', minutos: 30, estado: 'pendente' }
+          ],
+          TERCA,
+          { hoje: '2026-12-29', horizonteDias: 3, intervaloMinutos: 5 }
+        );
+        return r.blocos.length === 2 &&
+          r.blocos[0].inicio === '08:00' && r.blocos[0].fim === '08:30' &&
+          r.blocos[1].inicio === '08:35' && r.blocos[1].fim === '09:05';
+      });
+
+      /* habito: sequencia calculada pelo historico */
+      teste('sequencia diaria de 3 dias', function () {
+        return G.sequencia(['2026-12-27', '2026-12-28', '2026-12-29'], 'diaria', [], '2026-12-29') === 3;
+      });
+      teste('sequencia diaria so com ontem', function () {
+        return G.sequencia(['2026-12-28'], 'diaria', [], '2026-12-29') === 1;
+      });
+      teste('sequencia diaria zerada com falha', function () {
+        return G.sequencia(['2026-12-26'], 'diaria', [], '2026-12-29') === 0;
+      });
+      teste('sequencia em dias especificos pula dias fora', function () {
+        return G.sequencia(['2026-12-24', '2026-12-29'], 'dias', [2, 4], '2026-12-29') === 2;
+      });
+      teste('sequencia semanal conta semanas seguidas', function () {
+        return G.sequencia(['2026-12-15', '2026-12-22', '2026-12-29'], 'semanal', [], '2026-12-29') === 3;
+      });
+      teste('devidoHoje respeita dias marcados', function () {
+        const h = { frequencia: 'dias', dias: [2, 4] };
+        return G.devidoHoje(h, '2026-12-29') === true &&
+          G.devidoHoje(h, '2026-12-28') === false &&
+          G.devidoHoje({ frequencia: 'diaria' }, '2026-12-28') === true &&
+          G.devidoHoje({ frequencia: 'semanal' }, '2026-12-28') === true;
+      });
+
+      /* store: migracao */
+      teste('feito vira estado concluida', function () {
+        const s = ST.normalize({ version: 4, tasks: [{ titulo: 'A', feito: true }] });
+        return s.tasks[0].estado === 'concluida' && s.tasks[0].feito === true;
+      });
+      teste('lastDone vira historico de feitos', function () {
+        const s = ST.normalize({ version: 4, habits: [{ titulo: 'H', lastDone: '2026-12-29' }] });
+        return s.habits[0].feitos.length === 1 && s.habits[0].feitos[0] === '2026-12-29';
+      });
+      teste('xp de versao 3 nao multiplica', function () {
+        return ST.normalize({ version: 3, xp: 100 }).xp === 100;
+      });
+      teste('xp de versao 2 multiplica por 4', function () {
+        return ST.normalize({ version: 2, xp: 100 }).xp === 400;
       });
 
       /* gerador de plano */
