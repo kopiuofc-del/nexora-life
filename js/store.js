@@ -2,8 +2,12 @@
 (function () {
   const KEY = 'nexora.life.v2';
   const LEGACY = 'nexora.life.v1';
-  const VERSION = 2;
+  const VERSION = 3;
   const MAX_LOG = 80;
+
+  // A curva de nivel subiu 4x junto com a formula nova de XP.
+  // Quem estava no nivel 3 com 250 XP precisa de 1000 agora, entao xp antigo x4.
+  const ESCALA_XP = 4;
 
   function makeId() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -38,9 +42,17 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
   }
 
+  // XP salvo em versao anterior da escala. Multiplica para preservar o nivel.
+  function escalarXp(valor, versao) {
+    const n = Math.max(0, Math.round(Number(valor) || 0));
+    return versao >= VERSION ? n : n * ESCALA_XP;
+  }
+
   function normalize(raw) {
     const base = empty();
     if (!raw || typeof raw !== 'object') return base;
+
+    const versao = Math.max(1, Math.round(Number(raw.version) || 1));
 
     const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : null;
     let profile = null;
@@ -102,15 +114,17 @@
       };
     }).filter(Boolean);
 
+    // O log antigo guarda o xp que foi dado na escala velha. Multiplica tambem.
     const log = (Array.isArray(raw.log) ? raw.log : []).map(function (e) {
       if (!e || typeof e !== 'object') return null;
       const texto = cleanText(e.texto || e.text, 140);
       if (!texto) return null;
+      const pontos = Math.round(Number(e.xp) || 0);
       return {
         id: e.id ? String(e.id) : makeId(),
         tipo: e.tipo === 'habito' || e.type === 'habit' ? 'habito' : 'tarefa',
         texto: texto,
-        xp: Math.round(Number(e.xp) || 0),
+        xp: versao >= VERSION ? pontos : pontos * ESCALA_XP,
         at: typeof e.at === 'string' ? e.at : new Date().toISOString()
       };
     }).filter(Boolean).slice(0, MAX_LOG);
@@ -121,7 +135,7 @@
       availability: availability,
       tasks: tasks,
       habits: habits,
-      xp: Math.max(0, Math.round(Number(raw.xp) || 0)),
+      xp: escalarXp(raw.xp, versao),
       log: log
     };
   }
@@ -160,7 +174,8 @@
         };
       });
 
-      return normalize({ profile: null, availability: [], tasks: tasks, habits: habits, xp: velho.xp, log: velho.log });
+      // Sem campo version: normalize assume escala antiga e multiplica por 4.
+      return normalize({ tasks: tasks, habits: habits, xp: velho.xp, log: velho.log });
     } catch (err) {
       console.warn('[NEXORA] Falha ao migrar dados antigos.', err);
       return null;

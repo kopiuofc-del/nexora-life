@@ -1,7 +1,8 @@
 /* Regras de progressao e datas. Funcoes puras, sem DOM. */
 (function () {
-  const BASE = 100; // XP para sair do nivel 1
-  const STEP = 50;  // quanto sobe cada nivel
+  // Curva 4x a anterior (100 + 50), para acompanhar a escala nova de XP.
+  const BASE = 400; // XP para sair do nivel 1
+  const STEP = 200; // quanto sobe cada nivel
   const CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 

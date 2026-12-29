@@ -2,11 +2,11 @@
 (function () {
   const NIVEIS = [
     null,
-    { nivel: 1, nome: 'Trivial', fator: 0.3, descricao: 'Sem decisao, quase sem risco de erro.' },
-    { nivel: 2, nome: 'Simples', fator: 0.5, descricao: 'Rotina conhecida, pouco risco.' },
-    { nivel: 3, nome: 'Médio', fator: 0.8, descricao: 'Exige atenção, erro é possível.' },
-    { nivel: 4, nome: 'Difícil', fator: 1.2, descricao: 'Exige preparo, erro tem custo.' },
-    { nivel: 5, nome: 'Muito difícil', fator: 2.0, descricao: 'Exige domínio, consequência grave.' }
+    { nivel: 1, nome: 'Trivial', multiplicador: 1, descricao: 'Sem decisao, quase sem risco de erro.' },
+    { nivel: 2, nome: 'Simples', multiplicador: 2, descricao: 'Rotina conhecida, pouco risco.' },
+    { nivel: 3, nome: 'Médio', multiplicador: 3, descricao: 'Exige atenção, erro é possível.' },
+    { nivel: 4, nome: 'Difícil', multiplicador: 4, descricao: 'Exige preparo, erro tem custo.' },
+    { nivel: 5, nome: 'Muito difícil', multiplicador: 5, descricao: 'Exige domínio, consequência grave.' }
   ];
 
   function limitar(valor) {
@@ -15,12 +15,11 @@
     return Math.min(5, Math.max(1, n));
   }
 
-  // XP = minutos x fator da complexidade.
+  // XP = minutos x complexidade. 30 min nivel 3 = 90 XP. 60 min nivel 5 = 300 XP.
   function xp(minutos, complexidade) {
     const m = Math.max(0, Math.round(Number(minutos) || 0));
     if (m === 0) return 0;
-    const fator = NIVEIS[limitar(complexidade)].fator;
-    return Math.max(1, Math.round(m * fator));
+    return Math.max(1, Math.round(m * limitar(complexidade)));
   }
 
   function nome(complexidade) {
