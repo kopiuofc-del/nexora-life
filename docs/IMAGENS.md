@@ -19,6 +19,7 @@ Logo em SVG é nítido em qualquer tamanho, pode virar ícone de app e favicon, 
 - Nome em kebab-case, minúsculo, sem acento, sem espaço.
 - Toda imagem informativa precisa de texto alternativo. Imagem decorativa leva alt vazio.
 - Imagem nunca é o único portador de um dado. Complexidade e XP continuam tendo número escrito.
+- Nada de texto dentro da imagem. Gerador de imagem erra letra, e o app já escreve o texto em HTML.
 
 ## Onde imagem paga, por prioridade
 
@@ -26,15 +27,103 @@ Logo em SVG é nítido em qualquer tamanho, pode virar ícone de app e favicon, 
 |---|---|---|---|---|---|
 | P0 | assets/img/brand/favicon.svg | aba do navegador | 64x64 | decorativa | feito |
 | P0 | assets/img/brand/mark.svg | topo, marca | 64x64 | decorativa | feito |
-| P1 | assets/img/og/cover.png | prévia do link no WhatsApp e no X | 1200x630 | NEXORA LIFE | falta, precisa de PNG |
-| P1 | assets/img/empty/missions.svg | estado vazio de missões | 200x160 | Nada aqui ainda | falta |
-| P1 | assets/img/empty/habits.svg | estado vazio de hábitos | 200x160 | Nada aqui ainda | falta |
-| P2 | assets/img/onboarding/estudo.svg | passo 1 do onboarding, opção estudo | 160x160 | Estudante | falta |
-| P2 | assets/img/onboarding/trabalho.svg | passo 1, opção trabalho | 160x160 | Trabalho | falta |
-| P2 | assets/img/onboarding/ambos.svg | passo 1, opção os dois | 160x160 | Estudo e trabalho | falta |
-| P2 | assets/img/badges/nivel-01.svg até nivel-10.svg | selo de nível no progresso | 96x96 | Nível 4 | falta |
-| P3 | assets/img/icons/complexidade-1.svg até complexidade-5.svg | seletor de complexidade | 24x24 | Muito difícil | falta |
-| P3 | assets/img/pwa/icon-192.png e icon-512.png | instalação no celular | 192 e 512 | decorativa | falta, fase 5 |
+| P0 | assets/img/og/cover.png | prévia do link no WhatsApp e no X | 1200x630 | NEXORA LIFE | falta |
+| P1 | assets/img/empty/missions.png | estado vazio de missões | 800x640, exibe 200x160 | Nada aqui ainda | falta |
+| P1 | assets/img/empty/habits.png | estado vazio de hábitos | 800x640, exibe 200x160 | Nada aqui ainda | falta |
+| P1 | assets/img/empty/week.png | estado vazio da semana | 800x640, exibe 200x160 | Nada aqui ainda | falta |
+| P1 | assets/img/empty/progress.png | estado vazio do progresso | 800x640, exibe 200x160 | Nada aqui ainda | falta |
+| P2 | assets/img/onboarding/estudo.png | onboarding, opção estudo | 512x512, exibe 160x160 | Estudante | falta |
+| P2 | assets/img/onboarding/trabalho.png | onboarding, opção trabalho | 512x512, exibe 160x160 | Trabalho | falta |
+| P2 | assets/img/onboarding/ambos.png | onboarding, opção os dois | 512x512, exibe 160x160 | Estudo e trabalho | falta |
+| P3 | assets/img/pwa/icon-512.png | instalação no celular | 1024x1024, exporta 512 e 192 | decorativa | falta, fase 5 |
+| P3 | assets/img/badges/nivel-01.svg até nivel-10.svg | selo de nível no progresso | 96x96 | Nível 4 | falta, escrito em SVG pelo dev |
+| P3 | assets/img/icons/complexidade-1.svg até complexidade-5.svg | seletor de complexidade | 24x24 | Muito difícil | falta, escrito em SVG pelo dev |
+
+Selos e ícones de complexidade são geometria simples: o dev escreve em SVG, não precisa de gerador de imagem.
+
+## Briefing de geração
+
+Tudo abaixo é para gerar em PNG. Prompt em inglês porque o gerador responde melhor assim.
+
+### Sufixo de estilo, colar no fim de todo prompt
+
+```
+flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, generous negative space, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 1. cover.png, 1200x630, P0
+
+O que é: capa que aparece quando o link é compartilhado no WhatsApp, X, LinkedIn e GitHub.
+
+```
+Wide horizontal hero banner. A floating holographic weekly calendar grid made of translucent glass panels with thin glowing purple edges, a few rounded task blocks sitting on the grid glowing softly in purple and cyan, a slim horizontal progress bar at the bottom glowing with a purple to cyan gradient, a soft purple aura bloom in the top left corner and a cyan bloom in the bottom right corner, subtle particle dust, slight depth of field. Aspect ratio 1200x630. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 2. missions.png, 800x640, P1
+
+O que é: aparece quando a lista de missões está vazia.
+
+```
+Vertical illustration for an empty state. A single large rounded square checkbox outline floating in the center, glowing purple, slightly tilted, a soft cyan halo behind it, three small glowing dots orbiting, minimal particle dust, lots of empty space around. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 3. habits.png, 800x640, P1
+
+O que é: aparece quando a lista de hábitos está vazia.
+
+```
+Vertical illustration for an empty state. A circular ring of seven small glowing dots, one dot larger and brighter in cyan, a soft purple aura behind the ring, a faint curved arrow suggesting a repeating cycle, minimal particle dust, lots of empty space around. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 4. week.png, 800x640, P1
+
+O que é: aparece quando a semana ainda não tem nada agendado.
+
+```
+Vertical illustration for an empty state. An empty seven column calendar grid floating, translucent glass cells with thin purple edges and nothing inside, one single cell softly highlighted in cyan, subtle glow underneath the grid, lots of empty space around. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 5. progress.png, 800x640, P1
+
+O que é: aparece quando ainda não existe histórico.
+
+```
+Vertical illustration for an empty state. A rising stepped bar chart of five translucent glass bars, the tallest bar glowing cyan, a thin purple trend line floating above the bars, subtle glow underneath, lots of empty space around. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 6. estudo.png, 512x512, P2
+
+O que é: cartão da opção só estudo no onboarding.
+
+```
+Square onboarding illustration. An abstract stack of three floating books with a softly glowing bookmark ribbon, geometric and simplified, neon edges in purple and cyan, centered. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 7. trabalho.png, 512x512, P2
+
+O que é: cartão da opção só trabalho no onboarding.
+
+```
+Square onboarding illustration. An abstract geometric briefcase with a glowing gear beside it, simplified shapes, neon edges in purple and cyan, centered. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 8. ambos.png, 512x512, P2
+
+O que é: cartão da opção estudo e trabalho no onboarding.
+
+```
+Square onboarding illustration. Two interlocking geometric shapes, a book on the left and a gear on the right, joined by a single glowing gradient line between them, neon edges in purple and cyan, centered. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, premium futuristic UI aesthetic, centered composition, no text, no letters, no numbers, no watermark, no logo
+```
+
+### 9. icon-512.png, 1024x1024, P3
+
+O que é: ícone do app quando instalado no celular.
+
+```
+App icon, square. A bold geometric letter N drawn with a single purple to cyan gradient stroke, centered on a near black rounded square background, flat, minimal, high contrast. flat vector illustration, dark background #05050a, purple #a855f7 and cyan #38bdf8 neon accents, soft glow, geometric, minimal, centered composition, no text, no letters, no numbers, no watermark
+```
+
+Risco: gerador de imagem erra letra. Se o N sair torto, descartar e usar o SVG que já existe.
 
 ## Como inserir
 
