@@ -13,12 +13,19 @@
   let pendente = false;
   let ultimo = null;
   let disponivel = false;
+  let revisao = 0;
+  let conflito = null;
+  let status = 'local';
+  let tentativas = 0;
+  let retry = null;
 
   try {
     token = localStorage.getItem(CHAVE_TOKEN) || null;
   } catch (erro) {
     token = null;
   }
+
+  function el(id) { return document.getElementById(id); }
 
   function guardarToken(valor) {
     token = valor || null;
@@ -47,10 +54,40 @@
     });
   }
 
+  /* ---------- estado visivel ---------- */
+
+  function rotulo() {
+    if (status === 'conflito') return 'CONFLITO';
+    if (status === 'erro') return 'SEM SYNC';
+    if (status === 'sincronizando') return 'SINCRONIZANDO';
+    if (status === 'pendente') return 'PENDENTE';
+    if (status === 'sincronizado') return 'SINCRONIZADO';
+    return 'LOCAL';
+  }
+
+  function pintar() {
+    const chip = el('syncChip');
+    if (!chip) return;
+
+    chip.textContent = rotulo();
+    chip.className = 'chip sync ' + status;
+    chip.hidden = !token;
+  }
+
+  function definir(novo) {
+    status = novo;
+    pintar();
+  }
+
+  function mostrarConflito(visivel) {
+    const bloco = el('contaConflito');
+    if (bloco) bloco.hidden = !visivel;
+  }
+
   /* ---------- sincronizacao ---------- */
 
   function enviar() {
-    if (!token || !ultimo) return;
+    if (!token || !ultimo || status === 'conflito') return;
 
     if (enviando) {
       pendente = true;
@@ -58,16 +95,48 @@
     }
 
     enviando = true;
+    definir('sincronizando');
+
     const estado = ultimo;
 
-    pedir('PUT', '/api/estado', { estado: estado })
+    pedir('PUT', '/api/estado', { estado: estado, revisao: revisao })
       .then(function (r) {
-        if (r.status === 401) deslogarLocal();
+        if (r.status === 401) {
+          deslogarLocal();
+          return;
+        }
+
+        if (r.status === 409) {
+          conflito = {
+            revisao: Number(r.dados.revisao) || 0,
+            estado: r.dados.estado || null,
+            atualizado_em: r.dados.atualizado_em || null
+          };
+          definir('conflito');
+          mostrarConflito(true);
+          return;
+        }
+
+        if (!r.ok) throw new Error('falha');
+
+        revisao = Number(r.dados.revisao) || revisao;
+        tentativas = 0;
+        definir('sincronizado');
       })
-      .catch(function () { /* sem rede, tenta de novo no proximo salvamento */ })
+      .catch(function () {
+        tentativas += 1;
+        definir('erro');
+
+        clearTimeout(retry);
+        retry = setTimeout(function () {
+          if (!token) return;
+          ultimo = ultimo || store.load();
+          enviar();
+        }, Math.min(60000, 5000 * tentativas));
+      })
       .then(function () {
         enviando = false;
-        if (pendente) {
+        if (pendente && status !== 'conflito') {
           pendente = false;
           enviar();
         }
@@ -79,8 +148,12 @@
 
     if (!token) return;
 
+    definir('pendente');
     clearTimeout(timer);
-    timer = setTimeout(enviar, 1500);
+    timer = setTimeout(function () {
+      clearTimeout(timer);
+      enviar();
+    }, 1500);
   }
 
   /* Todo salvamento local tambem sobe para a conta, se houver sessao. */
@@ -94,6 +167,7 @@
     return pedir('GET', '/api/estado').then(function (r) {
       if (!r.ok) return false;
 
+      revisao = Number(r.dados.revisao) || 0;
       const remoto = r.dados.estado;
 
       if (!remoto) {
@@ -116,9 +190,31 @@
     });
   }
 
-  /* ---------- interface ---------- */
+  /* ---------- resolucao de conflito ---------- */
 
-  function el(id) { return document.getElementById(id); }
+  function manterAparelho() {
+    if (!conflito) return;
+
+    revisao = conflito.revisao;
+    conflito = null;
+    mostrarConflito(false);
+
+    ultimo = store.load();
+    definir('pendente');
+    enviar();
+  }
+
+  function usarConta() {
+    if (!conflito || !conflito.estado) {
+      mostrarStatus('A conta não devolveu estado. Tenta entrar de novo.', 'off');
+      return;
+    }
+
+    salvarLocal(conflito.estado);
+    window.location.reload();
+  }
+
+  /* ---------- interface ---------- */
 
   function mostrarStatus(texto, classe) {
     const alvo = el('contaStatus');
@@ -147,10 +243,15 @@
 
   function deslogarLocal() {
     guardarToken(null);
+    conflito = null;
+    mostrarConflito(false);
+    definir('local');
     mostrarDeslogado();
   }
 
   function verificar() {
+    pintar();
+
     return fetch('/api/health')
       .then(function (r) { return r.json(); })
       .then(function (dados) {
@@ -241,6 +342,14 @@
       el('contaSair').addEventListener('click', sair);
     }
 
+    if (el('conflitoManter')) {
+      el('conflitoManter').addEventListener('click', manterAparelho);
+    }
+
+    if (el('conflitoUsar')) {
+      el('conflitoUsar').addEventListener('click', usarConta);
+    }
+
     verificar();
   }
 
@@ -250,7 +359,8 @@
     baixar: baixar,
     sair: sair,
     logado: function () { return Boolean(token); },
-    disponivel: function () { return disponivel; }
+    disponivel: function () { return disponivel; },
+    status: function () { return status; }
   };
 
   document.addEventListener('DOMContentLoaded', iniciar);

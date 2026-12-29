@@ -26,12 +26,13 @@
     <div class='player'>
       <div class='player-row'>
         <span class='chip'>NÍVEL <b id='levelNum'>1</b></span>
-        <span class='xp-count'><b id='xpNow'>0</b> / <span id='xpNeed'>100</span> XP</span>
+        <span class='xp-count'><b id='xpNow'>0</b> / <span id='xpNeed'>400</span> XP</span>
       </div>
       <div class='xp-track'><div class='xp-fill' id='xpFill'></div></div>
     </div>
 
     <span class='chip' id='modoChip' title='Modo de execução'>LOCAL</span>
+    <span class='chip sync' id='syncChip' hidden>LOCAL</span>
     <button class='btn-ghost small' type='button' id='settingsBtn'>Ajustes</button>
   </header>
 
@@ -94,7 +95,7 @@
         </div>
 
         <div class='form-foot'>
-          <span class='xp-preview' id='taskXpPreview'>+24 XP</span>
+          <span class='xp-preview' id='taskXpPreview'>+90 XP</span>
           <button class='btn-add' type='submit'>Adicionar</button>
         </div>
       </form>
@@ -157,6 +158,14 @@
             <button class='btn-ghost' type='button' id='contaSair' hidden>Sair</button>
             <button class='btn-ghost' type='button' id='contaEntrar'>Entrar</button>
             <button class='btn-add' type='button' id='contaCriar'>Criar conta</button>
+          </div>
+        </div>
+
+        <div class='conflito' id='contaConflito' hidden>
+          <p>Esta conta tem um plano mais novo que o deste aparelho. Escolha qual fica.</p>
+          <div class='conta-botoes'>
+            <button class='btn-ghost' type='button' id='conflitoManter'>Manter este aparelho</button>
+            <button class='btn-add' type='button' id='conflitoUsar'>Usar o da conta</button>
           </div>
         </div>
       </div>
