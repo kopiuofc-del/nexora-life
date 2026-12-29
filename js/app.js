@@ -14,6 +14,30 @@
     cancelada: 'Cancelada'
   };
 
+  const ROTULO_CATEGORIA = {
+    estudos: 'Estudos',
+    tecnologia: 'Tecnologia',
+    desenvolvimento: 'Desenvolvimento pessoal',
+    projetos: 'Projetos',
+    organizacao: 'Organização',
+    outros: 'Outros'
+  };
+
+  const ROTULO_META = {
+    ativa: 'Ativa',
+    concluida: 'Concluída',
+    pausada: 'Pausada',
+    cancelada: 'Cancelada'
+  };
+
+  const ROTULO_PROJETO = {
+    planejamento: 'Planejamento',
+    em_andamento: 'Em andamento',
+    pausado: 'Pausado',
+    concluido: 'Concluído',
+    arquivado: 'Arquivado'
+  };
+
   const INICIAIS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   const INTERVALO = 5; // pausa entre blocos, em minutos
 
@@ -21,10 +45,14 @@
   let aba = 'hoje';
   let ob = null;
   let editandoId = null;
+  let editandoMetaId = null;
+  let editandoProjetoId = null;
   let filtroTexto = '';
   let filtroEstado = 'todas';
   let periodo = 7;
   let habitDias = [1, 2, 3, 4, 5];
+  let segmento = 'metas';
+  let marcosRascunho = [];
 
   function $(id) { return document.getElementById(id); }
 
@@ -78,6 +106,14 @@
     return state.habits.find(function (h) { return h.id === id; });
   }
 
+  function acharMeta(id) {
+    return state.goals.find(function (g) { return g.id === id; });
+  }
+
+  function acharProjeto(id) {
+    return state.projects.find(function (p) { return p.id === id; });
+  }
+
   function plano() {
     return S.planejar(state.tasks, state.availability, {
       hoje: game.dateKey(),
@@ -126,6 +162,66 @@
     });
 
     return out;
+  }
+
+  /* ---------- progresso de meta e projeto ---------- */
+
+  // Progresso sai de acao real: tarefa concluida e marco marcado.
+  function progressoMeta(meta) {
+    const vinculadas = state.tasks.filter(function (t) { return t.goalId === meta.id; });
+    const feitas = vinculadas.filter(function (t) { return t.estado === 'concluida'; }).length;
+    const marcos = meta.marcos || [];
+    const marcosFeitos = marcos.filter(function (m) { return m.feitoEm; }).length;
+
+    let pct = 0;
+    let base = 'vazio';
+
+    if (vinculadas.length > 0) {
+      pct = feitas / vinculadas.length;
+      base = 'tarefas';
+    } else if (marcos.length > 0) {
+      pct = marcosFeitos / marcos.length;
+      base = 'marcos';
+    }
+
+    return {
+      total: vinculadas.length,
+      feitas: feitas,
+      marcos: marcos.length,
+      marcosFeitos: marcosFeitos,
+      pct: pct,
+      base: base
+    };
+  }
+
+  function progressoProjeto(proj) {
+    const vinculadas = state.tasks.filter(function (t) { return t.projectId === proj.id; });
+    const feitas = vinculadas.filter(function (t) { return t.estado === 'concluida'; }).length;
+
+    return {
+      total: vinculadas.length,
+      feitas: feitas,
+      pct: vinculadas.length > 0 ? feitas / vinculadas.length : 0
+    };
+  }
+
+  function textoProgresso(p) {
+    if (p.base === 'vazio') return 'Sem tarefas ou marcos vinculados';
+
+    const partes = [];
+
+    if (p.total > 0) partes.push(p.feitas + ' de ' + p.total + ' tarefas');
+    if (p.marcos > 0) partes.push(p.marcosFeitos + ' de ' + p.marcos + ' marcos');
+
+    return partes.join(' · ');
+  }
+
+  function barra(pct) {
+    const track = el('div', 'barra');
+    const fill = el('div', 'barra-fill');
+    fill.style.width = Math.round(Math.max(0, Math.min(1, pct)) * 100) + '%';
+    track.appendChild(fill);
+    return track;
   }
 
   /* ---------- topo ---------- */
@@ -297,6 +393,24 @@
     $('hstFeitas').textContent = feitas;
     $('hstXp').textContent = xpSemana;
 
+    /* metas com prazo chegando */
+    const blocoMetas = $('hojeMetas');
+    blocoMetas.innerHTML = '';
+
+    const limite = game.addDaysKey(hoje, 7);
+    const chegando = state.goals.filter(function (g) {
+      return g.estado === 'ativa' && g.prazo && g.prazo >= hoje && g.prazo <= limite;
+    });
+
+    if (chegando.length > 0) {
+      const card = el('div', 'aviso-card');
+      chegando.forEach(function (g) {
+        const p = progressoMeta(g);
+        card.appendChild(el('p', null, 'Meta com prazo em ' + formatoPrazo(g.prazo) + ': ' + g.titulo + ' · ' + Math.round(p.pct * 100) + '%'));
+      });
+      blocoMetas.appendChild(card);
+    }
+
     const proximo = blocos[0] || pl.blocos[0] || null;
 
     if (proximo && mapa[proximo.tarefaId]) {
@@ -412,7 +526,7 @@
     $('semanaForaVazio').hidden = pl.semTempo.length > 0;
   }
 
-  function tarefasFiltradas(agendadas) {
+  function tarefasFiltradas() {
     const texto = filtroTexto.trim().toLowerCase();
 
     return state.tasks.filter(function (t) {
@@ -445,10 +559,125 @@
     const lista = $('taskList');
     lista.innerHTML = '';
 
-    const filtradas = tarefasFiltradas(agendadas);
+    const filtradas = tarefasFiltradas();
     filtradas.forEach(function (t) { lista.appendChild(linhaTarefa(t, Boolean(agendadas[t.id]))); });
 
     $('taskEmpty').hidden = filtradas.length > 0;
+  }
+
+  /* ---------- metas e projetos ---------- */
+
+  function cardMeta(g) {
+    const p = progressoMeta(g);
+
+    const row = el('div', 'item meta' + (g.estado === 'concluida' ? ' done' : ''));
+
+    const info = el('div', 'bloco-info');
+    info.appendChild(el('span', 'item-title', g.titulo));
+
+    if (g.descricao) info.appendChild(el('span', 'item-desc', g.descricao));
+
+    const linhaMeta = el('span', 'bloco-meta');
+    linhaMeta.appendChild(el('span', 'tag-cat', ROTULO_CATEGORIA[g.categoria] || 'Outros'));
+    if (g.prazo) linhaMeta.appendChild(el('span', 'freq', 'até ' + formatoPrazo(g.prazo)));
+    linhaMeta.appendChild(el('span', 'estado-tag ' + (g.estado === 'ativa' ? '' : g.estado), ROTULO_META[g.estado] || 'Ativa'));
+    info.appendChild(linhaMeta);
+
+    info.appendChild(barra(p.pct));
+    info.appendChild(el('span', 'bloco-meta', textoProgresso(p)));
+
+    const edit = el('button', 'btn-ghost small', 'Abrir');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', 'Abrir meta ' + g.titulo);
+    edit.addEventListener('click', function () { abrirEdicaoMeta(g.id); });
+
+    row.appendChild(info);
+    row.appendChild(edit);
+    return row;
+  }
+
+  function cardProjeto(pr) {
+    const p = progressoProjeto(pr);
+    const meta = pr.goalId ? acharMeta(pr.goalId) : null;
+
+    const row = el('div', 'item meta' + (pr.estado === 'concluido' ? ' done' : ''));
+
+    const info = el('div', 'bloco-info');
+    info.appendChild(el('span', 'item-title', pr.titulo));
+
+    if (pr.descricao) info.appendChild(el('span', 'item-desc', pr.descricao));
+
+    const linhaMeta = el('span', 'bloco-meta');
+    const clsEstado = pr.estado === 'em_andamento' ? 'em_andamento' : (pr.estado === 'pausado' ? 'pausada' : pr.estado);
+    linhaMeta.appendChild(el('span', 'estado-tag ' + clsEstado, ROTULO_PROJETO[pr.estado] || 'Planejamento'));
+    if (meta) linhaMeta.appendChild(el('span', 'freq', 'meta: ' + meta.titulo));
+    if (pr.prazo) linhaMeta.appendChild(el('span', 'freq', 'até ' + formatoPrazo(pr.prazo)));
+    info.appendChild(linhaMeta);
+
+    info.appendChild(barra(p.pct));
+    info.appendChild(el('span', 'bloco-meta', p.total > 0 ? p.feitas + ' de ' + p.total + ' tarefas' : 'Sem tarefas vinculadas'));
+
+    const edit = el('button', 'btn-ghost small', 'Abrir');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', 'Abrir projeto ' + pr.titulo);
+    edit.addEventListener('click', function () { abrirEdicaoProjeto(pr.id); });
+
+    row.appendChild(info);
+    row.appendChild(edit);
+    return row;
+  }
+
+  function renderMetas() {
+    const lista = $('metaList');
+    lista.innerHTML = '';
+
+    $('segmento').querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.seg === segmento);
+    });
+
+    if (segmento === 'metas') {
+      const ativas = state.goals.filter(function (g) { return g.estado === 'ativa' || g.estado === 'pausada'; });
+      const outras = state.goals.filter(function (g) { return g.estado === 'concluida' || g.estado === 'cancelada'; });
+
+      ativas.concat(outras).forEach(function (g) { lista.appendChild(cardMeta(g)); });
+
+      $('metaEmpty').hidden = state.goals.length > 0;
+      $('metasResumo').textContent = state.goals.length + (state.goals.length === 1 ? ' meta' : ' metas');
+      $('novoItemBtn').textContent = 'Nova meta';
+      $('metaEmpty').textContent = 'Nenhuma meta ainda. Meta é o que você quer alcançar, com prazo e marcos.';
+    } else {
+      const ordem = { em_andamento: 0, planejamento: 1, pausado: 2, concluido: 3, arquivado: 4 };
+
+      state.projects.slice().sort(function (a, b) {
+        return (ordem[a.estado] === undefined ? 9 : ordem[a.estado]) - (ordem[b.estado] === undefined ? 9 : ordem[b.estado]);
+      }).forEach(function (pr) { lista.appendChild(cardProjeto(pr)); });
+
+      $('metaEmpty').hidden = state.projects.length > 0;
+      $('metasResumo').textContent = state.projects.length + (state.projects.length === 1 ? ' projeto' : ' projetos');
+      $('novoItemBtn').textContent = 'Novo projeto';
+      $('metaEmpty').textContent = 'Nenhum projeto ainda. Projeto agrupa as tarefas de um trabalho.';
+    }
+  }
+
+  function renderEvolucao() {
+    const lista = $('evolucaoMetas');
+    lista.innerHTML = '';
+
+    const ativas = state.goals.filter(function (g) { return g.estado === 'ativa'; });
+
+    ativas.forEach(function (g) {
+      const p = progressoMeta(g);
+      const row = el('div', 'item log-item');
+      const info = el('div', 'bloco-info');
+      info.appendChild(el('span', 'item-title', g.titulo));
+      info.appendChild(barra(p.pct));
+      info.appendChild(el('span', 'bloco-meta', textoProgresso(p)));
+      row.appendChild(info);
+      row.appendChild(el('span', 'xp-badge', Math.round(p.pct * 100) + '%'));
+      lista.appendChild(row);
+    });
+
+    $('evolucaoVazio').hidden = ativas.length > 0;
   }
 
   function renderHabitos() {
@@ -487,7 +716,6 @@
         });
       }
     } else {
-      // 90 dias em 13 semanas
       for (let s = 12; s >= 0; s--) {
         let soma = 0;
         for (let d = 0; d < 7; d++) soma += mapa[game.addDaysKey(hoje, -(s * 7 + d))] || 0;
@@ -527,6 +755,7 @@
     $('statStreak').textContent = melhor;
 
     renderChart();
+    renderEvolucao();
 
     const lista = $('logList');
     lista.innerHTML = '';
@@ -550,6 +779,22 @@
     $('edXp').textContent = '+' + C.xp(min, comp) + ' XP';
   }
 
+  function preencherSelect(sel, itens, valor, rotuloVazio) {
+    sel.innerHTML = '';
+
+    const vazio = el('option', null, rotuloVazio);
+    vazio.value = '';
+    sel.appendChild(vazio);
+
+    itens.forEach(function (item) {
+      const o = el('option', null, item.titulo);
+      o.value = item.id;
+      sel.appendChild(o);
+    });
+
+    sel.value = valor || '';
+  }
+
   function abrirEdicao(id) {
     const t = acharTarefa(id);
     if (!t) return;
@@ -563,6 +808,9 @@
     $('edPriority').value = String(t.prioridade);
     $('edDue').value = t.prazo || '';
     $('edTags').value = (t.etiquetas || []).join(', ');
+
+    preencherSelect($('edGoal'), state.goals, t.goalId, 'Sem meta');
+    preencherSelect($('edProject'), state.projects, t.projectId, 'Sem projeto');
 
     const sel = $('edEstado');
     sel.innerHTML = '';
@@ -606,6 +854,8 @@
     t.prioridade = Math.max(1, Math.min(3, Math.round(Number($('edPriority').value) || 2)));
     t.prazo = $('edDue').value || null;
     t.etiquetas = parseEtiquetas($('edTags').value);
+    t.goalId = $('edGoal').value || null;
+    t.projectId = $('edProject').value || null;
 
     if (t.estado !== 'concluida') {
       const novo = $('edEstado').value;
@@ -637,6 +887,8 @@
       feitoEm: null,
       xpGanho: null,
       etiquetas: t.etiquetas.slice(),
+      goalId: t.goalId,
+      projectId: t.projectId,
       origem: 'manual',
       criadoEm: new Date().toISOString(),
       atualizadoEm: new Date().toISOString()
@@ -657,6 +909,268 @@
     fecharSheet();
     salvar();
     render();
+  }
+
+  /* ---------- edição de meta ---------- */
+
+  function desenharMarcos() {
+    const wrap = $('metaMarcos');
+    wrap.innerHTML = '';
+
+    if (marcosRascunho.length === 0) {
+      wrap.appendChild(el('span', 'week-free', 'Sem marcos. Marco é uma etapa que você marca na mão.'));
+      return;
+    }
+
+    marcosRascunho.forEach(function (m, i) {
+      const row = el('div', 'marco-linha');
+
+      const check = el('button', 'check' + (m.feitoEm ? ' done' : ''));
+      check.type = 'button';
+      check.textContent = m.feitoEm ? 'OK' : '';
+      check.setAttribute('aria-label', 'Marcar ' + m.titulo);
+      check.addEventListener('click', function () {
+        m.feitoEm = m.feitoEm ? null : new Date().toISOString();
+        desenharMarcos();
+        atualizarProgressoMeta();
+      });
+
+      const txt = el('span', 'item-title' + (m.feitoEm ? ' feito' : ''), m.titulo);
+
+      const del = el('button', 'del', '×');
+      del.type = 'button';
+      del.setAttribute('aria-label', 'Remover marco');
+      del.addEventListener('click', function () {
+        marcosRascunho.splice(i, 1);
+        desenharMarcos();
+        atualizarProgressoMeta();
+      });
+
+      row.appendChild(check);
+      row.appendChild(txt);
+      row.appendChild(del);
+      wrap.appendChild(row);
+    });
+  }
+
+  function atualizarProgressoMeta() {
+    const p = progressoMeta({ id: editandoMetaId, marcos: marcosRascunho });
+    $('metaProgresso').textContent = Math.round(p.pct * 100) + '%';
+  }
+
+  function novaMeta() {
+    editandoMetaId = null;
+    marcosRascunho = [];
+
+    $('metaSheetTitle').textContent = 'Nova meta';
+    $('metaTitulo').value = '';
+    $('metaDesc').value = '';
+    $('metaCategoria').value = 'estudos';
+    $('metaPrazo').value = '';
+    $('metaEstado').value = 'ativa';
+
+    desenharMarcos();
+    atualizarProgressoMeta();
+    $('sheetMeta').hidden = false;
+  }
+
+  function abrirEdicaoMeta(id) {
+    const g = acharMeta(id);
+    if (!g) return;
+
+    editandoMetaId = id;
+    marcosRascunho = (g.marcos || []).map(function (m) {
+      return { id: m.id, titulo: m.titulo, feitoEm: m.feitoEm };
+    });
+
+    $('metaSheetTitle').textContent = 'Meta';
+    $('metaTitulo').value = g.titulo;
+    $('metaDesc').value = g.descricao || '';
+    $('metaCategoria').value = g.categoria;
+    $('metaPrazo').value = g.prazo || '';
+    $('metaEstado').value = g.estado;
+
+    desenharMarcos();
+    atualizarProgressoMeta();
+    $('sheetMeta').hidden = false;
+  }
+
+  function fecharSheetMeta() {
+    $('sheetMeta').hidden = true;
+    editandoMetaId = null;
+    marcosRascunho = [];
+  }
+
+  function adicionarMarco() {
+    const txt = $('novoMarco').value.trim();
+    if (!txt) return;
+    if (marcosRascunho.length >= 20) { aviso('Limite de 20 marcos'); return; }
+
+    marcosRascunho.push({ id: store.makeId(), titulo: txt.slice(0, 80), feitoEm: null });
+    $('novoMarco').value = '';
+
+    desenharMarcos();
+    atualizarProgressoMeta();
+  }
+
+  function salvarMeta() {
+    const titulo = $('metaTitulo').value.trim();
+    if (!titulo) { aviso('Dê um título'); return; }
+
+    const dados = {
+      titulo: titulo.slice(0, 80),
+      descricao: $('metaDesc').value.trim().slice(0, 400),
+      categoria: $('metaCategoria').value,
+      prazo: $('metaPrazo').value || null,
+      estado: $('metaEstado').value,
+      marcos: marcosRascunho,
+      atualizadoEm: new Date().toISOString()
+    };
+
+    if (editandoMetaId) {
+      const g = acharMeta(editandoMetaId);
+      if (!g) return;
+      Object.keys(dados).forEach(function (k) { g[k] = dados[k]; });
+    } else {
+      state.goals.unshift({
+        id: store.makeId(),
+        inicio: game.dateKey(),
+        criadoEm: new Date().toISOString(),
+        titulo: dados.titulo,
+        descricao: dados.descricao,
+        categoria: dados.categoria,
+        prazo: dados.prazo,
+        estado: dados.estado,
+        marcos: dados.marcos,
+        atualizadoEm: dados.atualizadoEm
+      });
+    }
+
+    fecharSheetMeta();
+    salvar();
+    render();
+    aviso('Meta salva');
+  }
+
+  function excluirMeta() {
+    const g = acharMeta(editandoMetaId);
+    if (!g) return;
+    if (!confirm('Excluir a meta: ' + g.titulo + '? As tarefas vinculadas ficam sem meta.')) return;
+
+    state.tasks.forEach(function (t) {
+      if (t.goalId === g.id) t.goalId = null;
+    });
+
+    state.projects.forEach(function (p) {
+      if (p.goalId === g.id) p.goalId = null;
+    });
+
+    state.goals = state.goals.filter(function (x) { return x.id !== g.id; });
+
+    fecharSheetMeta();
+    salvar();
+    render();
+    aviso('Meta excluída');
+  }
+
+  /* ---------- edição de projeto ---------- */
+
+  function atualizarProgressoProjeto() {
+    const p = progressoProjeto({ id: editandoProjetoId });
+    $('projProgresso').textContent = p.total > 0 ? Math.round(p.pct * 100) + '%' : '';
+  }
+
+  function novoProjeto() {
+    editandoProjetoId = null;
+
+    $('projTitulo').value = '';
+    $('projDesc').value = '';
+    $('projPrazo').value = '';
+    $('projPrioridade').value = '2';
+    $('projEstado').value = 'planejamento';
+
+    preencherSelect($('projGoal'), state.goals, '', 'Sem meta');
+
+    atualizarProgressoProjeto();
+    $('sheetProjeto').hidden = false;
+  }
+
+  function abrirEdicaoProjeto(id) {
+    const pr = acharProjeto(id);
+    if (!pr) return;
+
+    editandoProjetoId = id;
+
+    $('projTitulo').value = pr.titulo;
+    $('projDesc').value = pr.descricao || '';
+    $('projPrazo').value = pr.prazo || '';
+    $('projPrioridade').value = String(pr.prioridade);
+    $('projEstado').value = pr.estado;
+
+    preencherSelect($('projGoal'), state.goals, pr.goalId, 'Sem meta');
+
+    atualizarProgressoProjeto();
+    $('sheetProjeto').hidden = false;
+  }
+
+  function fecharSheetProjeto() {
+    $('sheetProjeto').hidden = true;
+    editandoProjetoId = null;
+  }
+
+  function salvarProjeto() {
+    const titulo = $('projTitulo').value.trim();
+    if (!titulo) { aviso('Dê um título'); return; }
+
+    const dados = {
+      titulo: titulo.slice(0, 80),
+      descricao: $('projDesc').value.trim().slice(0, 400),
+      goalId: $('projGoal').value || null,
+      prazo: $('projPrazo').value || null,
+      prioridade: Math.max(1, Math.min(3, Math.round(Number($('projPrioridade').value) || 2))),
+      estado: $('projEstado').value,
+      atualizadoEm: new Date().toISOString()
+    };
+
+    if (editandoProjetoId) {
+      const pr = acharProjeto(editandoProjetoId);
+      if (!pr) return;
+      Object.keys(dados).forEach(function (k) { pr[k] = dados[k]; });
+    } else {
+      state.projects.unshift({
+        id: store.makeId(),
+        criadoEm: new Date().toISOString(),
+        titulo: dados.titulo,
+        descricao: dados.descricao,
+        goalId: dados.goalId,
+        prazo: dados.prazo,
+        prioridade: dados.prioridade,
+        estado: dados.estado,
+        atualizadoEm: dados.atualizadoEm
+      });
+    }
+
+    fecharSheetProjeto();
+    salvar();
+    render();
+    aviso('Projeto salvo');
+  }
+
+  function excluirProjeto() {
+    const pr = acharProjeto(editandoProjetoId);
+    if (!pr) return;
+    if (!confirm('Excluir o projeto: ' + pr.titulo + '? As tarefas vinculadas ficam sem projeto.')) return;
+
+    state.tasks.forEach(function (t) {
+      if (t.projectId === pr.id) t.projectId = null;
+    });
+
+    state.projects = state.projects.filter(function (x) { return x.id !== pr.id; });
+
+    fecharSheetProjeto();
+    salvar();
+    render();
+    aviso('Projeto excluído');
   }
 
   /* ---------- acoes ---------- */
@@ -1154,6 +1668,8 @@
         feitoEm: null,
         xpGanho: null,
         etiquetas: [],
+        goalId: null,
+        projectId: null,
         origem: ob.modo === 'manual' ? 'manual' : 'plano',
         criadoEm: new Date().toISOString(),
         atualizadoEm: null
@@ -1175,6 +1691,7 @@
     renderHoje();
     renderSemana();
     renderTarefas();
+    renderMetas();
     renderHabitos();
     renderProgresso();
   }
@@ -1229,6 +1746,8 @@
         feitoEm: null,
         xpGanho: null,
         etiquetas: [],
+        goalId: null,
+        projectId: null,
         origem: 'plano',
         criadoEm: new Date().toISOString(),
         atualizadoEm: null
@@ -1267,8 +1786,9 @@
 
       const info = game.levelFromXp(resultado.state.xp);
       const resumo = 'Substituir seus dados por: nível ' + info.level +
-        ', ' + resultado.state.tasks.length + ' tarefas e ' +
-        resultado.state.habits.length + ' hábitos?';
+        ', ' + resultado.state.tasks.length + ' tarefas, ' +
+        resultado.state.habits.length + ' hábitos e ' +
+        resultado.state.goals.length + ' metas?';
 
       if (!confirm(resumo)) return;
 
@@ -1330,6 +1850,8 @@
         feitoEm: null,
         xpGanho: null,
         etiquetas: [],
+        goalId: null,
+        projectId: null,
         origem: 'manual',
         criadoEm: new Date().toISOString(),
         atualizadoEm: null
@@ -1444,7 +1966,7 @@
     });
 
     $('resetBtn').addEventListener('click', function () {
-      if (!confirm('Apagar XP, tarefas, hábitos e histórico? Não dá para desfazer.')) return;
+      if (!confirm('Apagar XP, tarefas, hábitos, metas e histórico? Não dá para desfazer.')) return;
 
       store.clear();
       state = store.load();
@@ -1453,7 +1975,7 @@
       abrirOnboarding();
     });
 
-    /* folha de edicao */
+    /* folha de edicao de tarefa */
     $('sheetClose').addEventListener('click', fecharSheet);
     $('edSave').addEventListener('click', salvarEdicao);
     $('edDup').addEventListener('click', duplicarTarefa);
@@ -1465,8 +1987,45 @@
       if (e.target === $('sheet')) fecharSheet();
     });
 
+    /* metas e projetos */
+    $('segmento').querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        segmento = b.dataset.seg === 'projetos' ? 'projetos' : 'metas';
+        renderMetas();
+      });
+    });
+
+    $('novoItemBtn').addEventListener('click', function () {
+      if (segmento === 'metas') novaMeta();
+      else novoProjeto();
+    });
+
+    $('metaClose').addEventListener('click', fecharSheetMeta);
+    $('metaSave').addEventListener('click', salvarMeta);
+    $('metaDel').addEventListener('click', excluirMeta);
+    $('addMarco').addEventListener('click', adicionarMarco);
+
+    $('novoMarco').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); adicionarMarco(); }
+    });
+
+    $('sheetMeta').addEventListener('click', function (e) {
+      if (e.target === $('sheetMeta')) fecharSheetMeta();
+    });
+
+    $('projClose').addEventListener('click', fecharSheetProjeto);
+    $('projSave').addEventListener('click', salvarProjeto);
+    $('projDel').addEventListener('click', excluirProjeto);
+
+    $('sheetProjeto').addEventListener('click', function (e) {
+      if (e.target === $('sheetProjeto')) fecharSheetProjeto();
+    });
+
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !$('sheet').hidden) fecharSheet();
+      if (e.key !== 'Escape') return;
+      if (!$('sheet').hidden) fecharSheet();
+      if (!$('sheetMeta').hidden) fecharSheetMeta();
+      if (!$('sheetProjeto').hidden) fecharSheetProjeto();
     });
 
     /* periodo do grafico */
