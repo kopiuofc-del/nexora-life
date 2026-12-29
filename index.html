@@ -75,8 +75,11 @@
       <div class='list' id='logList'></div>
       <p class='empty' id='logEmpty'>Sem atividade ainda.</p>
 
-      <div class='danger-zone'>
-        <button class='btn-ghost' type='button' id='resetBtn'>Apagar todos os dados</button>
+      <div class='data-actions'>
+        <button class='btn-ghost' type='button' id='exportBtn'>Exportar backup</button>
+        <button class='btn-ghost' type='button' id='importBtn'>Importar backup</button>
+        <button class='btn-ghost danger' type='button' id='resetBtn'>Apagar tudo</button>
+        <input type='file' id='importFile' accept='application/json,.json' hidden />
       </div>
     </section>
   </main>

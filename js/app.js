@@ -305,6 +305,53 @@
     renderAll();
   }
 
+  /* ---------- backup ---------- */
+
+  function exportBackup() {
+    const payload = store.exportJson(state);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'nexora-life-' + today() + '.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('Backup baixado');
+  }
+
+  function importBackup(file) {
+    const reader = new FileReader();
+
+    reader.onload = function () {
+      const result = store.parseImport(String(reader.result));
+
+      if (!result.ok) {
+        toast(result.error);
+        return;
+      }
+
+      const info = game.levelFromXp(result.state.xp);
+      const resumo =
+        'Substituir seus dados atuais por: nivel ' + info.level +
+        ', ' + result.state.missions.length + ' missoes e ' +
+        result.state.habits.length + ' habitos?';
+
+      if (!confirm(resumo)) return;
+
+      state = result.state;
+      save();
+      renderAll();
+      toast('Backup importado');
+    };
+
+    reader.onerror = function () { toast('Nao foi possivel ler o arquivo'); };
+    reader.readAsText(file);
+  }
+
   /* ---------- eventos ---------- */
 
   function switchTab(name) {
@@ -331,7 +378,7 @@
 
       state.missions.unshift({
         id: uid(),
-        title: title,
+        title: title.slice(0, 80),
         xp: Number($('missionXp').value) || 10,
         done: false,
         doneAt: null,
@@ -352,7 +399,7 @@
 
       state.habits.unshift({
         id: uid(),
-        title: title,
+        title: title.slice(0, 80),
         xp: Number($('habitXp').value) || 5,
         streak: 0,
         bestStreak: 0,
@@ -363,6 +410,18 @@
       input.value = '';
       save();
       renderAll();
+    });
+
+    $('exportBtn').addEventListener('click', exportBackup);
+
+    $('importBtn').addEventListener('click', function () {
+      $('importFile').click();
+    });
+
+    $('importFile').addEventListener('change', function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) importBackup(file);
+      e.target.value = '';
     });
 
     $('resetBtn').addEventListener('click', function () {

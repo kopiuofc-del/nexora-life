@@ -137,7 +137,7 @@ body {
 
 /* ---------- conteúdo ---------- */
 
-.wrap { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 18px 20px 70px; }
+.wrap { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 18px 20px 40px; }
 
 .view { display: none; }
 .view.active { display: block; animation: fade .25s ease; }
@@ -318,27 +318,32 @@ select { cursor: pointer; }
 .empty { padding: 26px 0; text-align: center; font-size: 13px; color: #5d5d78; }
 .empty[hidden] { display: none; }
 
-/* ---------- rodapé de ações ---------- */
+/* ---------- ações sobre os dados ---------- */
 
-.danger-zone {
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
   margin-top: 32px;
   padding-top: 20px;
   border-top: 1px solid rgba(122, 110, 255, .1);
-  text-align: center;
 }
 
 .btn-ghost {
   padding: 10px 18px;
   border-radius: 10px;
-  border: 1px solid rgba(248, 113, 113, .25);
+  border: 1px solid rgba(122, 110, 255, .28);
   background: transparent;
-  color: #f87171;
+  color: #a5b4fc;
   font: inherit;
   font-size: 12px;
   cursor: pointer;
   transition: .2s;
 }
-.btn-ghost:hover { background: rgba(248, 113, 113, .1); }
+.btn-ghost:hover { background: rgba(122, 110, 255, .12); }
+.btn-ghost.danger { border-color: rgba(248, 113, 113, .25); color: #f87171; }
+.btn-ghost.danger:hover { background: rgba(248, 113, 113, .1); }
 
 /* ---------- aviso ---------- */
 
