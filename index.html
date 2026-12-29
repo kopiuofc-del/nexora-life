@@ -51,6 +51,8 @@
         <div class='mini'><span class='mini-label'>XP NA SEMANA</span><b id='hstXp'>0</b></div>
       </div>
 
+      <div id='hojeMetas'></div>
+
       <h3 class='sub'>Blocos de hoje</h3>
       <div class='list' id='hojeLista'></div>
       <p class='empty' id='hojeVazio' hidden>Nada marcado para hoje. Aproveita ou adianta de amanhã.</p>
@@ -126,6 +128,21 @@
       <p class='empty' id='taskEmpty' hidden>Nenhuma tarefa ainda. Tarefa é trabalho único: concluiu, ganhou XP.</p>
     </section>
 
+    <section class='view' id='view-metas'>
+      <div class='segmento' id='segmento'>
+        <button type='button' data-seg='metas' class='active'>Metas</button>
+        <button type='button' data-seg='projetos'>Projetos</button>
+      </div>
+
+      <div class='form-foot'>
+        <span class='ob-step' id='metasResumo'></span>
+        <button class='btn-add' type='button' id='novoItemBtn'>Nova meta</button>
+      </div>
+
+      <div class='list' id='metaList'></div>
+      <p class='empty' id='metaEmpty' hidden>Nenhuma meta ainda. Meta é o que você quer alcançar, com prazo e marcos.</p>
+    </section>
+
     <section class='view' id='view-habitos'>
       <form class='form-card' id='habitForm'>
         <input type='text' id='habitTitle' placeholder='Novo hábito...' maxlength='80' autocomplete='off' required />
@@ -180,6 +197,10 @@
       </div>
 
       <div class='chart' id='xpChart'></div>
+
+      <h3 class='sub'>Evolução das metas</h3>
+      <div class='list' id='evolucaoMetas'></div>
+      <p class='empty' id='evolucaoVazio' hidden>Sem metas ativas.</p>
 
       <h3 class='sub'>Histórico</h3>
       <div class='list' id='logList'></div>
@@ -274,6 +295,7 @@
     <button type='button' data-aba='hoje' class='active'>Hoje</button>
     <button type='button' data-aba='semana'>Semana</button>
     <button type='button' data-aba='tarefas'>Tarefas</button>
+    <button type='button' data-aba='metas'>Metas</button>
     <button type='button' data-aba='habitos'>Hábitos</button>
     <button type='button' data-aba='progresso'>Progresso</button>
   </nav>
@@ -328,12 +350,131 @@
         </label>
       </div>
 
+      <div class='form-row'>
+        <label class='field'>
+          <span>Meta</span>
+          <select id='edGoal'></select>
+        </label>
+        <label class='field'>
+          <span>Projeto</span>
+          <select id='edProject'></select>
+        </label>
+      </div>
+
       <div class='form-foot'>
         <span class='xp-preview' id='edXp'>+0 XP</span>
         <div class='conta-botoes'>
           <button class='btn-ghost' type='button' id='edDup'>Duplicar</button>
           <button class='btn-ghost danger' type='button' id='edDel'>Excluir</button>
           <button class='btn-add' type='button' id='edSave'>Salvar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class='sheet' id='sheetMeta' hidden>
+    <div class='sheet-card'>
+      <div class='sheet-head'>
+        <span class='sheet-title' id='metaSheetTitle'>Meta</span>
+        <button class='del' type='button' id='metaClose' aria-label='Fechar'>×</button>
+      </div>
+
+      <input type='text' id='metaTitulo' maxlength='80' placeholder='Ex: passar no ITA em 2030' autocomplete='off' />
+      <textarea id='metaDesc' rows='2' maxlength='400' placeholder='Descrição (opcional)'></textarea>
+
+      <div class='form-row'>
+        <label class='field'>
+          <span>Categoria</span>
+          <select id='metaCategoria'>
+            <option value='estudos'>Estudos</option>
+            <option value='tecnologia'>Tecnologia</option>
+            <option value='desenvolvimento'>Desenvolvimento pessoal</option>
+            <option value='projetos'>Projetos</option>
+            <option value='organizacao'>Organização</option>
+            <option value='outros'>Outros</option>
+          </select>
+        </label>
+        <label class='field'>
+          <span>Prazo</span>
+          <input type='date' id='metaPrazo' />
+        </label>
+        <label class='field'>
+          <span>Estado</span>
+          <select id='metaEstado'>
+            <option value='ativa'>Ativa</option>
+            <option value='pausada'>Pausada</option>
+            <option value='concluida'>Concluída</option>
+            <option value='cancelada'>Cancelada</option>
+          </select>
+        </label>
+      </div>
+
+      <div class='marcos'>
+        <span class='mini-label'>MARCOS</span>
+        <div class='lista-marcos' id='metaMarcos'></div>
+        <div class='af-line'>
+          <input type='text' id='novoMarco' maxlength='80' placeholder='Ex: primeiro simulado acima de 80%' autocomplete='off' />
+          <button class='btn-ghost small' type='button' id='addMarco'>Adicionar</button>
+        </div>
+      </div>
+
+      <div class='form-foot'>
+        <span class='xp-preview' id='metaProgresso'></span>
+        <div class='conta-botoes'>
+          <button class='btn-ghost danger' type='button' id='metaDel'>Excluir</button>
+          <button class='btn-add' type='button' id='metaSave'>Salvar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class='sheet' id='sheetProjeto' hidden>
+    <div class='sheet-card'>
+      <div class='sheet-head'>
+        <span class='sheet-title'>Projeto</span>
+        <button class='del' type='button' id='projClose' aria-label='Fechar'>×</button>
+      </div>
+
+      <input type='text' id='projTitulo' maxlength='80' placeholder='Ex: NEXORA LIFE' autocomplete='off' />
+      <textarea id='projDesc' rows='2' maxlength='400' placeholder='Descrição (opcional)'></textarea>
+
+      <div class='form-row'>
+        <label class='field'>
+          <span>Meta</span>
+          <select id='projGoal'></select>
+        </label>
+        <label class='field'>
+          <span>Estado</span>
+          <select id='projEstado'>
+            <option value='planejamento'>Planejamento</option>
+            <option value='em_andamento'>Em andamento</option>
+            <option value='pausado'>Pausado</option>
+            <option value='concluido'>Concluído</option>
+            <option value='arquivado'>Arquivado</option>
+          </select>
+        </label>
+      </div>
+
+      <div class='form-row'>
+        <label class='field'>
+          <span>Prazo</span>
+          <input type='date' id='projPrazo' />
+        </label>
+        <label class='field'>
+          <span>Prioridade</span>
+          <select id='projPrioridade'>
+            <option value='1'>Baixa</option>
+            <option value='2'>Normal</option>
+            <option value='3'>Alta</option>
+          </select>
+        </label>
+      </div>
+
+      <div class='form-foot'>
+        <span class='xp-preview' id='projProgresso'></span>
+        <div class='conta-botoes'>
+          <button class='btn-ghost danger' type='button' id='projDel'>Excluir</button>
+          <button class='btn-add' type='button' id='projSave'>Salvar</button>
         </div>
       </div>
     </div>

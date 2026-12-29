@@ -2,7 +2,7 @@
 (function () {
   const KEY = 'nexora.life.v2';
   const LEGACY = 'nexora.life.v1';
-  const VERSION = 4;
+  const VERSION = 5;
   const MAX_EVENTOS = 600;
   const MAX_FEITOS = 400;
 
@@ -13,6 +13,9 @@
 
   const ESTADOS = ['pendente', 'em_andamento', 'pausada', 'concluida', 'cancelada'];
   const FREQUENCIAS = ['diaria', 'dias', 'semanal'];
+  const CATEGORIAS = ['estudos', 'tecnologia', 'desenvolvimento', 'projetos', 'organizacao', 'outros'];
+  const ESTADOS_META = ['ativa', 'concluida', 'pausada', 'cancelada'];
+  const ESTADOS_PROJETO = ['planejamento', 'em_andamento', 'pausado', 'concluido', 'arquivado'];
 
   function makeId() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -25,6 +28,8 @@
       availability: [],
       tasks: [],
       habits: [],
+      goals: [],
+      projects: [],
       xpEvents: [],
       xp: 0
     };
@@ -102,6 +107,22 @@
 
     out.sort();
     return out.slice(-MAX_FEITOS);
+  }
+
+  function normalizarMarcos(valor) {
+    if (!Array.isArray(valor)) return [];
+
+    return valor.map(function (m) {
+      if (!m || typeof m !== 'object') return null;
+      const titulo = cleanText(m.titulo, 80);
+      if (!titulo) return null;
+
+      return {
+        id: m.id ? String(m.id) : makeId(),
+        titulo: titulo,
+        feitoEm: typeof m.feitoEm === 'string' ? m.feitoEm : null
+      };
+    }).filter(Boolean).slice(0, 20);
   }
 
   function normalizarEventos(valor, versao) {
@@ -185,6 +206,51 @@
       return { dia: dia, inicio: inicio, fim: fim };
     }).filter(Boolean);
 
+    const goals = (Array.isArray(raw.goals) ? raw.goals : []).map(function (g) {
+      if (!g || typeof g !== 'object') return null;
+      const titulo = cleanText(g.titulo, 80);
+      if (!titulo) return null;
+
+      return {
+        id: g.id ? String(g.id) : makeId(),
+        titulo: titulo,
+        descricao: cleanText(g.descricao, 400),
+        categoria: CATEGORIAS.indexOf(g.categoria) >= 0 ? g.categoria : 'outros',
+        inicio: parseDate(g.inicio),
+        prazo: parseDate(g.prazo),
+        estado: ESTADOS_META.indexOf(g.estado) >= 0 ? g.estado : 'ativa',
+        marcos: normalizarMarcos(g.marcos),
+        criadoEm: typeof g.criadoEm === 'string' ? g.criadoEm : new Date().toISOString(),
+        atualizadoEm: typeof g.atualizadoEm === 'string' ? g.atualizadoEm : null
+      };
+    }).filter(Boolean);
+
+    const idsMetas = {};
+    goals.forEach(function (g) { idsMetas[g.id] = true; });
+
+    const projects = (Array.isArray(raw.projects) ? raw.projects : []).map(function (pr) {
+      if (!pr || typeof pr !== 'object') return null;
+      const titulo = cleanText(pr.titulo, 80);
+      if (!titulo) return null;
+
+      const goalId = pr.goalId && idsMetas[String(pr.goalId)] ? String(pr.goalId) : null;
+
+      return {
+        id: pr.id ? String(pr.id) : makeId(),
+        titulo: titulo,
+        descricao: cleanText(pr.descricao, 400),
+        goalId: goalId,
+        prazo: parseDate(pr.prazo),
+        prioridade: toInt(pr.prioridade, 1, 3, 2),
+        estado: ESTADOS_PROJETO.indexOf(pr.estado) >= 0 ? pr.estado : 'planejamento',
+        criadoEm: typeof pr.criadoEm === 'string' ? pr.criadoEm : new Date().toISOString(),
+        atualizadoEm: typeof pr.atualizadoEm === 'string' ? pr.atualizadoEm : null
+      };
+    }).filter(Boolean);
+
+    const idsProjetos = {};
+    projects.forEach(function (pr) { idsProjetos[pr.id] = true; });
+
     const tasks = (Array.isArray(raw.tasks) ? raw.tasks : []).map(function (t) {
       if (!t || typeof t !== 'object') return null;
       const titulo = cleanText(t.titulo, 80);
@@ -210,6 +276,8 @@
         feitoEm: typeof t.feitoEm === 'string' ? t.feitoEm : null,
         xpGanho: xpGanho,
         etiquetas: normalizarEtiquetas(t.etiquetas),
+        goalId: t.goalId && idsMetas[String(t.goalId)] ? String(t.goalId) : null,
+        projectId: t.projectId && idsProjetos[String(t.projectId)] ? String(t.projectId) : null,
         origem: t.origem === 'plano' ? 'plano' : 'manual',
         criadoEm: typeof t.criadoEm === 'string' ? t.criadoEm : new Date().toISOString(),
         atualizadoEm: typeof t.atualizadoEm === 'string' ? t.atualizadoEm : null
@@ -256,6 +324,8 @@
       availability: availability,
       tasks: tasks,
       habits: habits,
+      goals: goals,
+      projects: projects,
       xpEvents: xpEvents,
       xp: escalarXp(raw.xp, versao)
     };
@@ -361,6 +431,7 @@
       Array.isArray(bruto.tasks) ||
       Array.isArray(bruto.missions) ||
       Array.isArray(bruto.habits) ||
+      Array.isArray(bruto.goals) ||
       Array.isArray(bruto.log) ||
       Array.isArray(bruto.xpEvents) ||
       typeof bruto.xp !== 'undefined'
@@ -388,6 +459,9 @@
     makeId: makeId,
     ESTADOS: ESTADOS,
     FREQUENCIAS: FREQUENCIAS,
+    CATEGORIAS: CATEGORIAS,
+    ESTADOS_META: ESTADOS_META,
+    ESTADOS_PROJETO: ESTADOS_PROJETO,
     KEY: KEY
   };
 })();
