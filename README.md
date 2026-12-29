@@ -39,10 +39,15 @@ Serve app e API em `http://localhost:8000` e abre o navegador. Cria `server/nexo
 - editar, duplicar, excluir, concluir e reabrir tarefa
 - buscar por texto e filtrar por estado
 - tarefas atrasadas com opcao de reorganizar
+- metas com categoria, prazo, estado e marcos
+- projetos com meta vinculada, prazo, prioridade e estado
+- tarefa vinculada a uma meta e a um projeto
+- progresso real: tarefas concluidas e marcos marcados, nunca percentual inventado
+- aviso de meta com prazo chegando no Hoje
 - habitos com frequencia diaria, dias especificos ou semanal
 - desfazer habito cumprido, devolvendo o XP
 - registro de XP por evento, com o valor exato creditado em cada tarefa
-- progresso com grafico de 7, 30 e 90 dias
+- progresso com grafico de 7, 30 e 90 dias e evolucao das metas
 - ajustes de perfil e disponibilidade, backup em JSON
 - PWA instalavel com funcionamento offline
 - conta com email e senha, sincronizacao entre aparelhos e resolucao de conflito
@@ -57,13 +62,14 @@ Serve app e API em `http://localhost:8000` e abre o navegador. Cria `server/nexo
 ```
 index.html
 manifest.webmanifest       instalacao como app
-sw.js                      cache offline, versao v3
+sw.js                      cache offline, versao v4
 server/app.py              back-end: API, banco SQLite, sessao
 server/nexora.db           banco local, fora do git
 run.py                     atalho para subir o servidor
 INICIAR.bat / INICIAR.sh   atalho de um clique
 css/style.css              identidade visual
 css/conta.css              tela de conta e selo de sync
+css/metas.css              metas, projetos, marcos e barra de progresso
 js/store.js                leitura, escrita, validacao, migracao e backup
 js/sync.js                 cliente da API: conta, sync e conflito
 js/game.js                 niveis, datas e sequencia de habito
@@ -78,7 +84,6 @@ docs/                      escopo, produto, estrutura, imagens, execucao e backe
 
 ## Proximas fases
 
-1. Fase 2: metas e projetos
-2. Fase 3: Nexora AI local via Ollama
-3. Fase 4: exportacao ICS e calendario
-4. Fase 5: producao
+1. Fase 3: Nexora AI local via Ollama
+2. Fase 4: exportacao ICS e calendario
+3. Fase 5: producao
