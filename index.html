@@ -15,7 +15,7 @@
 
   <header class='topbar'>
     <div class='brand'>
-      <img class='mark' src='assets/img/brand/mark.svg' alt='' width='34' height='34' />
+      <img class='mark' src='assets/img/brand/mark.svg' alt='' width='30' height='30' />
       <span class='name'>NEXORA <strong>LIFE</strong></span>
     </div>
 
@@ -26,31 +26,79 @@
       </div>
       <div class='xp-track'><div class='xp-fill' id='xpFill'></div></div>
     </div>
+
+    <button class='btn-ghost small' type='button' id='settingsBtn'>Ajustes</button>
   </header>
 
-  <nav class='tabs'>
-    <button class='tab active' type='button' data-tab='missions'>Missões</button>
-    <button class='tab' type='button' data-tab='habits'>Hábitos</button>
-    <button class='tab' type='button' data-tab='progress'>Progresso</button>
-  </nav>
-
   <main class='wrap'>
-    <section class='view active' id='view-missions'>
-      <form class='add-form' id='missionForm'>
-        <input type='text' id='missionTitle' placeholder='Nova missão...' maxlength='80' autocomplete='off' required />
-        <select id='missionXp' aria-label='Recompensa'>
-          <option value='10'>+10 XP</option>
-          <option value='25' selected>+25 XP</option>
-          <option value='50'>+50 XP</option>
-          <option value='100'>+100 XP</option>
-        </select>
-        <button class='btn-add' type='submit'>Adicionar</button>
-      </form>
-      <div class='list' id='missionList'></div>
-      <p class='empty' id='missionEmpty'>Nenhuma missão ainda. Missão é tarefa única: concluiu, ganhou XP.</p>
+    <section class='view active' id='view-hoje'>
+      <div class='hero'>
+        <span class='hero-label' id='hojeData'>hoje</span>
+        <h2 class='hero-title' id='hojeProximo'>Semana livre</h2>
+        <p class='hero-sub' id='hojeProximoMeta'></p>
+      </div>
+
+      <h3 class='sub'>Blocos de hoje</h3>
+      <div class='list' id='hojeLista'></div>
+      <p class='empty' id='hojeVazio' hidden>Nada marcado para hoje. Aproveita ou adianta de amanhã.</p>
+
+      <h3 class='sub'>Hábitos</h3>
+      <div class='list' id='hojeHabitos'></div>
+      <p class='empty' id='hojeHabitosVazio' hidden>Nenhum hábito cadastrado.</p>
     </section>
 
-    <section class='view' id='view-habits'>
+    <section class='view' id='view-semana'>
+      <div class='week' id='semanaGrade'></div>
+
+      <h3 class='sub'>Não caberam nesta semana</h3>
+      <div class='list' id='semanaFora'></div>
+      <p class='empty' id='semanaForaVazio' hidden>Nada fora da semana.</p>
+    </section>
+
+    <section class='view' id='view-tarefas'>
+      <form class='form-card' id='taskForm'>
+        <input type='text' id='taskTitle' placeholder='Nova tarefa...' maxlength='80' autocomplete='off' required />
+
+        <div class='form-row'>
+          <label class='field'>
+            <span>Minutos</span>
+            <input type='number' id='taskMin' min='5' max='600' step='5' value='30' required />
+          </label>
+          <label class='field'>
+            <span>Complexidade</span>
+            <select id='taskComplex'>
+              <option value='1'>1 · Trivial</option>
+              <option value='2'>2 · Simples</option>
+              <option value='3' selected>3 · Médio</option>
+              <option value='4'>4 · Difícil</option>
+              <option value='5'>5 · Muito difícil</option>
+            </select>
+          </label>
+          <label class='field'>
+            <span>Prioridade</span>
+            <select id='taskPriority'>
+              <option value='1'>Baixa</option>
+              <option value='2' selected>Normal</option>
+              <option value='3'>Alta</option>
+            </select>
+          </label>
+          <label class='field'>
+            <span>Prazo</span>
+            <input type='date' id='taskDue' />
+          </label>
+        </div>
+
+        <div class='form-foot'>
+          <span class='xp-preview' id='taskXpPreview'>+24 XP</span>
+          <button class='btn-add' type='submit'>Adicionar</button>
+        </div>
+      </form>
+
+      <div class='list' id='taskList'></div>
+      <p class='empty' id='taskEmpty' hidden>Nenhuma tarefa ainda. Tarefa é trabalho único: concluiu, ganhou XP.</p>
+    </section>
+
+    <section class='view' id='view-habitos'>
       <form class='add-form' id='habitForm'>
         <input type='text' id='habitTitle' placeholder='Novo hábito...' maxlength='80' autocomplete='off' required />
         <select id='habitXp' aria-label='Recompensa'>
@@ -61,23 +109,70 @@
         </select>
         <button class='btn-add' type='submit'>Adicionar</button>
       </form>
+
       <div class='list' id='habitList'></div>
-      <p class='empty' id='habitEmpty'>Nenhum hábito ainda. Hábito vale XP uma vez por dia e soma sequência.</p>
+      <p class='empty' id='habitEmpty' hidden>Nenhum hábito ainda. Hábito vale XP uma vez por dia e soma sequência.</p>
     </section>
 
-    <section class='view' id='view-progress'>
+    <section class='view' id='view-progresso'>
       <div class='stats'>
         <div class='stat'><span class='stat-label'>XP TOTAL</span><b id='statXp'>0</b></div>
         <div class='stat'><span class='stat-label'>NÍVEL</span><b id='statLevel'>1</b></div>
-        <div class='stat'><span class='stat-label'>MISSÕES</span><b id='statMissions'>0</b></div>
+        <div class='stat'><span class='stat-label'>TAREFAS</span><b id='statTasks'>0</b></div>
         <div class='stat'><span class='stat-label'>MELHOR SEQUÊNCIA</span><b id='statStreak'>0</b></div>
       </div>
 
+      <h3 class='sub'>XP dos últimos 7 dias</h3>
+      <div class='chart' id='xpChart'></div>
+
       <h3 class='sub'>Histórico</h3>
       <div class='list' id='logList'></div>
-      <p class='empty' id='logEmpty'>Sem atividade ainda.</p>
+      <p class='empty' id='logEmpty' hidden>Sem atividade ainda.</p>
+    </section>
 
+    <section class='view' id='view-ajustes'>
+      <h3 class='sub'>Perfil</h3>
+      <form class='form-card' id='profileForm'>
+        <input type='text' id='profNome' placeholder='Seu nome' maxlength='40' />
+
+        <div class='form-row'>
+          <label class='field'>
+            <span>Perfil</span>
+            <select id='profPerfil'>
+              <option value='estudo'>Só estudo</option>
+              <option value='trabalho'>Só trabalho</option>
+              <option value='ambos'>Estudo e trabalho</option>
+            </select>
+          </label>
+          <label class='field'>
+            <span>Ocupação</span>
+            <input type='text' id='profOcupacao' placeholder='Ex: estudante, medicina' maxlength='60' />
+          </label>
+        </div>
+
+        <label class='field'>
+          <span>Objetivo</span>
+          <input type='text' id='profObjetivo' placeholder='Ex: passar no ITA em 2030' maxlength='120' />
+        </label>
+
+        <div class='form-foot'>
+          <span></span>
+          <button class='btn-add' type='submit'>Salvar perfil</button>
+        </div>
+      </form>
+
+      <h3 class='sub'>Disponibilidade</h3>
+      <div class='form-card'>
+        <div class='av-list' id='avList'></div>
+        <div class='form-foot'>
+          <button class='btn-ghost' type='button' id='avCopy'>Copiar segunda para dias úteis</button>
+          <button class='btn-add' type='button' id='avSave'>Salvar</button>
+        </div>
+      </div>
+
+      <h3 class='sub'>Dados</h3>
       <div class='data-actions'>
+        <button class='btn-ghost' type='button' id='replanBtn'>Gerar plano de novo</button>
         <button class='btn-ghost' type='button' id='exportBtn'>Exportar backup</button>
         <button class='btn-ghost' type='button' id='importBtn'>Importar backup</button>
         <button class='btn-ghost danger' type='button' id='resetBtn'>Apagar tudo</button>
@@ -86,10 +181,30 @@
     </section>
   </main>
 
+  <nav class='nav' id='nav'>
+    <button type='button' data-aba='hoje' class='active'>Hoje</button>
+    <button type='button' data-aba='semana'>Semana</button>
+    <button type='button' data-aba='tarefas'>Tarefas</button>
+    <button type='button' data-aba='habitos'>Hábitos</button>
+    <button type='button' data-aba='progresso'>Progresso</button>
+  </nav>
+
+  <section class='onboard' id='onboard' hidden>
+    <div class='onboard-card'>
+      <div class='ob-head'>
+        <span class='ob-step' id='obStepLabel'>Passo 1 de 6</span>
+      </div>
+      <div id='obBody'></div>
+    </div>
+  </section>
+
   <div class='toast' id='toast'></div>
 
   <script src='js/store.js'></script>
   <script src='js/game.js'></script>
+  <script src='js/engine/complexity.js'></script>
+  <script src='js/engine/scheduler.js'></script>
+  <script src='js/engine/planner.js'></script>
   <script src='js/app.js'></script>
 </body>
 </html>

@@ -18,8 +18,10 @@
   <div id='out'></div>
   <div class='summary' id='summary'></div>
 
+  <script src='js/game.js'></script>
   <script src='js/engine/complexity.js'></script>
   <script src='js/engine/scheduler.js'></script>
+  <script src='js/engine/planner.js'></script>
   <script>
     (function () {
       const out = document.getElementById('out');
@@ -46,8 +48,33 @@
         if (ok) passou++; else falhou++;
       }
 
+      const G = window.Nexora.game;
       const C = window.Nexora.complexity;
       const S = window.Nexora.scheduler;
+      const P = window.Nexora.planner;
+
+      /* progressao */
+      teste('nivel 1 com 0 xp', function () {
+        const i = G.levelFromXp(0);
+        return i.level === 1 && i.current === 0 && i.needed === 100;
+      });
+      teste('100 xp vira nivel 2', function () {
+        const i = G.levelFromXp(100);
+        return i.level === 2 && i.current === 0 && i.needed === 150;
+      });
+      teste('250 xp vira nivel 3', function () {
+        const i = G.levelFromXp(250);
+        return i.level === 3 && i.current === 0 && i.needed === 200;
+      });
+      teste('addDaysKey atravessa o mes', function () {
+        return G.addDaysKey('2026-12-30', 3) === '2027-01-02';
+      });
+      teste('rotuloDia de 2026-12-29', function () {
+        return G.rotuloDia('2026-12-29') === 'ter, 29/12';
+      });
+      teste('fmtMinutes 90 = 1h30', function () {
+        return G.fmtMinutes(90) === '1h30' && G.fmtMinutes(45) === '45min' && G.fmtMinutes(120) === '2h';
+      });
 
       /* complexidade e xp */
       teste('xp(60, 4) = 72', function () { return C.xp(60, 4) === 72; });
@@ -129,6 +156,55 @@
           { hoje: '2026-12-29', horizonteDias: 3 }
         );
         return r.blocos.length === 0 && r.semTempo.length === 0;
+      });
+
+      teste('teto de 8h por dia e respeitado', function () {
+        const r = S.planejar(
+          [{ id: 't1', titulo: 'A', minutos: 600, complexidade: 3 }],
+          [{ dia: 2, inicio: '08:00', fim: '20:00' }],
+          { hoje: '2026-12-29', horizonteDias: 1 }
+        );
+        return r.blocos.length === 1 && r.blocos[0].minutos === 480 && r.semTempo.length === 1;
+      });
+
+      /* gerador de plano */
+      teste('planner sem disponibilidade devolve vazio', function () {
+        return P.gerar({ ocupacao: 'medicina' }, []).length === 0;
+      });
+
+      teste('planner gera tarefas com disponibilidade', function () {
+        const tarefas = P.gerar(
+          { ocupacao: 'estudante de medicina' },
+          [{ dia: 1, inicio: '19:00', fim: '21:00' }, { dia: 3, inicio: '19:00', fim: '21:00' }]
+        );
+        return tarefas.length > 0 && tarefas.length <= 8;
+      });
+
+      teste('planner e deterministico', function () {
+        const perfil = { ocupacao: 'desenvolvedor', objetivo: 'ITA 2030' };
+        const disp = [{ dia: 1, inicio: '08:00', fim: '12:00' }];
+        return JSON.stringify(P.gerar(perfil, disp)) === JSON.stringify(P.gerar(perfil, disp));
+      });
+
+      teste('planner respeita o teto de tarefas', function () {
+        const disp = [0, 1, 2, 3, 4, 5, 6].map(function (d) {
+          return { dia: d, inicio: '08:00', fim: '18:00' };
+        });
+        const tarefas = P.gerar({ ocupacao: 'engenharia' }, disp);
+        return tarefas.length > 0 && tarefas.length <= 8;
+      });
+
+      teste('planner usa objetivo como tarefa', function () {
+        const tarefas = P.gerar(
+          { ocupacao: 'estudante', objetivo: 'ITA 2030' },
+          [{ dia: 1, inicio: '08:00', fim: '12:00' }]
+        );
+        return tarefas.length > 0 && tarefas[0].titulo.indexOf('ITA 2030') >= 0;
+      });
+
+      teste('minutosLivres soma os dias com teto', function () {
+        const disp = [{ dia: 1, inicio: '08:00', fim: '20:00' }, { dia: 2, inicio: '08:00', fim: '09:00' }];
+        return P.minutosLivres(disp) === 480 + 60;
       });
 
       const resumo = document.getElementById('summary');

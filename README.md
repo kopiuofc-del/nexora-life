@@ -9,9 +9,15 @@ Plataforma de gestao pessoal gamificada. Identidade preta, roxa e azul neon.
 
 ## Estado
 
-Base jogavel: missoes, habitos, XP, niveis, sequencia e backup em JSON.
-Motor de complexidade e de agenda prontos, ainda sem tela.
-Marca em SVG e favicon.
+App local completo, sem login:
+
+- onboarding com perfil (so estudo, so trabalho, os dois), plano manual ou gerado e disponibilidade
+- agenda dos proximos 7 dias montada pelo motor de encaixe
+- tela de hoje com proximo bloco, blocos do dia e habitos
+- tarefas com minutos, complexidade de 1 a 5, prioridade e prazo
+- XP = minutos x fator da complexidade, niveis e sequencia de habitos
+- progresso com grafico de XP dos ultimos 7 dias
+- ajustes de perfil e disponibilidade, backup em JSON
 
 ## Rodar local
 
@@ -25,7 +31,7 @@ E acesse `http://localhost:8000`.
 
 ## Testes do motor
 
-Abra `tests.html` no navegador. Ele roda os casos do motor de XP e de agenda e mostra PASS ou FAIL.
+Abra `tests.html` no navegador. Ele roda os casos do motor de XP, de agenda e do gerador de plano e mostra PASS ou FAIL.
 
 ## Publicar de graca
 
@@ -36,23 +42,19 @@ Settings > Pages > Deploy from branch > main > / (root).
 ```
 index.html
 css/style.css             identidade visual
-js/store.js               leitura, escrita, backup e validacao dos dados
-js/game.js                regras de XP e nivel
-js/app.js                 interface e eventos
+js/store.js               leitura, escrita, validacao e backup
+js/game.js                niveis, datas e formatacao
+js/app.js                 onboarding, telas e eventos
 js/engine/complexity.js   complexidade e conversao em XP
 js/engine/scheduler.js    encaixe das tarefas na semana
+js/engine/planner.js      gerador de plano por regras
 tests.html                testes do motor
 assets/img/brand/         marca e favicon em SVG
-docs/PLANO.md             escopo v1
-docs/PRODUTO.md           definicao v2, com conta e back-end
-docs/ESTRUTURA.md         dados, telas, textos, criterios
-docs/IMAGENS.md           mapa de imagens
+docs/                     escopo, produto, estrutura e imagens
 ```
 
 ## Proximas fases
 
-1. Tela da semana usando o motor de agenda
-2. Backend FastAPI, contas e sincronizacao
-3. Gerador de plano por regras
-4. Deploy e PWA
-5. LLM local opcional
+1. Backend FastAPI, contas e sincronizacao
+2. Deploy e PWA
+3. LLM local opcional

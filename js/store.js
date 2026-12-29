@@ -1,15 +1,16 @@
-/* Camada de dados: tudo vive no localStorage do navegador. */
+/* Camada de dados: localStorage, validacao e backup. */
 (function () {
-  const KEY = 'nexora.life.v1';
-  const VERSION = 1;
-  const MAX_LOG = 60;
+  const KEY = 'nexora.life.v2';
+  const LEGACY = 'nexora.life.v1';
+  const VERSION = 2;
+  const MAX_LOG = 80;
 
   function makeId() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   }
 
   function empty() {
-    return { version: VERSION, xp: 0, missions: [], habits: [], log: [] };
+    return { version: VERSION, profile: null, availability: [], tasks: [], habits: [], xp: 0, log: [] };
   }
 
   function cleanText(value, max) {
@@ -17,68 +18,167 @@
     return value.replace(/\s+/g, ' ').trim().slice(0, max);
   }
 
-  // Aceita qualquer coisa e devolve um estado valido.
+  function toInt(value, min, max, fallback) {
+    const n = Math.round(Number(value));
+    if (!isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function parseHour(value) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(value == null ? '' : value).trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const mi = Number(m[2]);
+    if (h > 23 || mi > 59) return null;
+    return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+  }
+
+  function parseDate(value) {
+    if (typeof value !== 'string') return null;
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  }
+
   function normalize(raw) {
     const base = empty();
     if (!raw || typeof raw !== 'object') return base;
 
-    const missions = Array.isArray(raw.missions) ? raw.missions : [];
-    const habits = Array.isArray(raw.habits) ? raw.habits : [];
-    const log = Array.isArray(raw.log) ? raw.log : [];
+    const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : null;
+    let profile = null;
+
+    if (p) {
+      const perfil = ['estudo', 'trabalho', 'ambos'].indexOf(p.perfil) >= 0 ? p.perfil : null;
+      const modo = p.modo === 'manual' || p.modo === 'guiado' ? p.modo : null;
+      profile = {
+        nome: cleanText(p.nome, 40),
+        perfil: perfil,
+        modo: modo,
+        ocupacao: cleanText(p.ocupacao, 60),
+        nivelEstudo: cleanText(p.nivelEstudo, 60),
+        objetivo: cleanText(p.objetivo, 120),
+        criadoEm: typeof p.criadoEm === 'string' ? p.criadoEm : new Date().toISOString()
+      };
+    }
+
+    const availability = (Array.isArray(raw.availability) ? raw.availability : []).map(function (a) {
+      if (!a || typeof a !== 'object') return null;
+      const dia = toInt(a.dia, 0, 6, -1);
+      if (dia < 0) return null;
+      const inicio = parseHour(a.inicio);
+      const fim = parseHour(a.fim);
+      if (!inicio || !fim || fim <= inicio) return null;
+      return { dia: dia, inicio: inicio, fim: fim };
+    }).filter(Boolean);
+
+    const tasks = (Array.isArray(raw.tasks) ? raw.tasks : []).map(function (t) {
+      if (!t || typeof t !== 'object') return null;
+      const titulo = cleanText(t.titulo, 80);
+      if (!titulo) return null;
+      return {
+        id: t.id ? String(t.id) : makeId(),
+        titulo: titulo,
+        minutos: toInt(t.minutos, 5, 600, 30),
+        complexidade: toInt(t.complexidade, 1, 5, 3),
+        prioridade: toInt(t.prioridade, 1, 3, 2),
+        prazo: parseDate(t.prazo),
+        feito: Boolean(t.feito),
+        feitoEm: typeof t.feitoEm === 'string' ? t.feitoEm : null,
+        origem: t.origem === 'plano' ? 'plano' : 'manual',
+        criadoEm: typeof t.criadoEm === 'string' ? t.criadoEm : new Date().toISOString()
+      };
+    }).filter(Boolean);
+
+    const habits = (Array.isArray(raw.habits) ? raw.habits : []).map(function (h) {
+      if (!h || typeof h !== 'object') return null;
+      const titulo = cleanText(h.titulo || h.title, 80);
+      if (!titulo) return null;
+      return {
+        id: h.id ? String(h.id) : makeId(),
+        titulo: titulo,
+        xp: toInt(h.xp, 1, 200, 10),
+        streak: toInt(h.streak, 0, 100000, 0),
+        bestStreak: toInt(h.bestStreak, 0, 100000, 0),
+        lastDone: typeof h.lastDone === 'string' ? h.lastDone : null,
+        criadoEm: typeof h.criadoEm === 'string' ? h.criadoEm : new Date().toISOString()
+      };
+    }).filter(Boolean);
+
+    const log = (Array.isArray(raw.log) ? raw.log : []).map(function (e) {
+      if (!e || typeof e !== 'object') return null;
+      const texto = cleanText(e.texto || e.text, 140);
+      if (!texto) return null;
+      return {
+        id: e.id ? String(e.id) : makeId(),
+        tipo: e.tipo === 'habito' || e.type === 'habit' ? 'habito' : 'tarefa',
+        texto: texto,
+        xp: Math.round(Number(e.xp) || 0),
+        at: typeof e.at === 'string' ? e.at : new Date().toISOString()
+      };
+    }).filter(Boolean).slice(0, MAX_LOG);
 
     return {
       version: VERSION,
-      xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
+      profile: profile,
+      availability: availability,
+      tasks: tasks,
+      habits: habits,
+      xp: Math.max(0, Math.round(Number(raw.xp) || 0)),
+      log: log
+    };
+  }
 
-      missions: missions.map(function (m) {
-        if (!m || typeof m !== 'object') return null;
-        const title = cleanText(m.title, 80);
-        if (!title) return null;
+  function migrateLegacy() {
+    try {
+      const bruto = localStorage.getItem(LEGACY);
+      if (!bruto) return null;
+      const velho = JSON.parse(bruto);
+
+      const tasks = (Array.isArray(velho.missions) ? velho.missions : []).map(function (m) {
+        const pontos = Math.max(5, Math.round(Number(m.xp) || 25));
         return {
           id: m.id ? String(m.id) : makeId(),
-          title: title,
-          xp: Math.max(0, Math.floor(Number(m.xp) || 10)),
-          done: Boolean(m.done),
-          doneAt: m.doneAt || null,
-          createdAt: m.createdAt || new Date().toISOString()
+          titulo: cleanText(m.title || m.titulo, 80) || 'Missão',
+          minutos: Math.max(5, Math.round(pontos / 0.8)),
+          complexidade: 3,
+          prioridade: 2,
+          prazo: null,
+          feito: Boolean(m.done),
+          feitoEm: typeof m.doneAt === 'string' ? m.doneAt : null,
+          origem: 'manual',
+          criadoEm: typeof m.createdAt === 'string' ? m.createdAt : new Date().toISOString()
         };
-      }).filter(Boolean),
+      });
 
-      habits: habits.map(function (h) {
-        if (!h || typeof h !== 'object') return null;
-        const title = cleanText(h.title, 80);
-        if (!title) return null;
+      const habits = (Array.isArray(velho.habits) ? velho.habits : []).map(function (h) {
         return {
           id: h.id ? String(h.id) : makeId(),
-          title: title,
-          xp: Math.max(0, Math.floor(Number(h.xp) || 5)),
-          streak: Math.max(0, Math.floor(Number(h.streak) || 0)),
-          bestStreak: Math.max(0, Math.floor(Number(h.bestStreak) || 0)),
+          titulo: cleanText(h.title || h.titulo, 80) || 'Hábito',
+          xp: Number(h.xp) || 10,
+          streak: Number(h.streak) || 0,
+          bestStreak: Number(h.bestStreak) || 0,
           lastDone: typeof h.lastDone === 'string' ? h.lastDone : null,
-          createdAt: h.createdAt || new Date().toISOString()
+          criadoEm: typeof h.createdAt === 'string' ? h.createdAt : new Date().toISOString()
         };
-      }).filter(Boolean),
+      });
 
-      log: log.map(function (e) {
-        if (!e || typeof e !== 'object') return null;
-        const text = cleanText(e.text, 140);
-        if (!text) return null;
-        return {
-          id: e.id ? String(e.id) : makeId(),
-          type: e.type === 'habit' ? 'habit' : 'mission',
-          text: text,
-          xp: Math.floor(Number(e.xp) || 0),
-          at: e.at || new Date().toISOString()
-        };
-      }).filter(Boolean).slice(0, MAX_LOG)
-    };
+      return normalize({ profile: null, availability: [], tasks: tasks, habits: habits, xp: velho.xp, log: velho.log });
+    } catch (err) {
+      console.warn('[NEXORA] Falha ao migrar dados antigos.', err);
+      return null;
+    }
   }
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return empty();
-      return normalize(JSON.parse(raw));
+      const bruto = localStorage.getItem(KEY);
+      if (bruto) return normalize(JSON.parse(bruto));
+
+      const migrado = migrateLegacy();
+      if (migrado) {
+        save(migrado);
+        return migrado;
+      }
+
+      return empty();
     } catch (err) {
       console.warn('[NEXORA] Dados corrompidos, iniciando limpo.', err);
       return empty();
@@ -97,9 +197,9 @@
 
   function clear() {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(LEGACY);
   }
 
-  // Pacote de backup com identificacao, para o arquivo se explicar sozinho.
   function exportJson(state) {
     return {
       app: 'NEXORA LIFE',
@@ -109,33 +209,35 @@
     };
   }
 
-  // Le tanto o pacote de backup quanto um estado cru.
   function parseImport(text) {
-    if (typeof text !== 'string' || !text.trim()) {
-      return { ok: false, error: 'Arquivo vazio' };
-    }
+    if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'Arquivo vazio' };
 
     let parsed;
     try {
       parsed = JSON.parse(text);
     } catch (err) {
-      return { ok: false, error: 'JSON invalido' };
+      return { ok: false, error: 'JSON inválido' };
     }
 
-    const raw = parsed && typeof parsed === 'object' && parsed.data ? parsed.data : parsed;
+    const bruto = parsed && typeof parsed === 'object' && parsed.data ? parsed.data : parsed;
 
-    const pareceEstado = raw && typeof raw === 'object' && (
-      Array.isArray(raw.missions) ||
-      Array.isArray(raw.habits) ||
-      Array.isArray(raw.log) ||
-      typeof raw.xp !== 'undefined'
+    const pareceEstado = bruto && typeof bruto === 'object' && (
+      Array.isArray(bruto.tasks) ||
+      Array.isArray(bruto.missions) ||
+      Array.isArray(bruto.habits) ||
+      Array.isArray(bruto.log) ||
+      typeof bruto.xp !== 'undefined'
     );
 
-    if (!pareceEstado) {
-      return { ok: false, error: 'Formato nao reconhecido' };
+    if (!pareceEstado) return { ok: false, error: 'Formato não reconhecido' };
+
+    if (Array.isArray(bruto.missions) && !Array.isArray(bruto.tasks)) {
+      return { ok: true, state: normalize({ tasks: bruto.missions.map(function (m) {
+        return { titulo: m.title || m.titulo, minutos: Math.max(5, Math.round((Number(m.xp) || 25) / 0.8)), complexidade: 3, feito: m.done };
+      }), habits: bruto.habits, xp: bruto.xp, log: bruto.log }) };
     }
 
-    return { ok: true, state: normalize(raw) };
+    return { ok: true, state: normalize(bruto) };
   }
 
   window.Nexora = window.Nexora || {};
@@ -146,6 +248,7 @@
     exportJson: exportJson,
     parseImport: parseImport,
     normalize: normalize,
+    makeId: makeId,
     KEY: KEY
   };
 })();
