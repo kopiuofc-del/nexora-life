@@ -11,6 +11,7 @@
   <link rel='icon' type='image/svg+xml' href='assets/img/brand/favicon.svg' />
   <link rel='manifest' href='manifest.webmanifest' />
   <link rel='stylesheet' href='css/style.css' />
+  <link rel='stylesheet' href='css/conta.css' />
 </head>
 <body>
   <div class='aura aura-1'></div>
@@ -135,6 +136,31 @@
     </section>
 
     <section class='view' id='view-ajustes'>
+      <h3 class='sub'>Conta</h3>
+      <div class='form-card' id='contaCard'>
+        <p class='conta-status' id='contaStatus'>Verificando servidor...</p>
+
+        <div id='contaCampos'>
+          <label class='field'>
+            <span>Email</span>
+            <input type='email' id='contaEmail' placeholder='voce@email.com' autocomplete='email' />
+          </label>
+          <label class='field'>
+            <span>Senha</span>
+            <input type='password' id='contaSenha' placeholder='mínimo 8 caracteres' autocomplete='current-password' />
+          </label>
+        </div>
+
+        <div class='form-foot'>
+          <span></span>
+          <div class='conta-botoes'>
+            <button class='btn-ghost' type='button' id='contaSair' hidden>Sair</button>
+            <button class='btn-ghost' type='button' id='contaEntrar'>Entrar</button>
+            <button class='btn-add' type='button' id='contaCriar'>Criar conta</button>
+          </div>
+        </div>
+      </div>
+
       <h3 class='sub'>Perfil</h3>
       <form class='form-card' id='profileForm'>
         <input type='text' id='profNome' placeholder='Seu nome' maxlength='40' />
@@ -205,6 +231,7 @@
   <div class='toast' id='toast'></div>
 
   <script src='js/store.js'></script>
+  <script src='js/sync.js'></script>
   <script src='js/game.js'></script>
   <script src='js/engine/complexity.js'></script>
   <script src='js/engine/scheduler.js'></script>

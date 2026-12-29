@@ -1,0 +1,6 @@
+# Banco local fica fora do repositorio
+server/nexora.db
+server/nexora.db-wal
+server/nexora.db-shm
+__pycache__/
+*.pyc
