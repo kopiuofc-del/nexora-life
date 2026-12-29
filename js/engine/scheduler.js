@@ -2,6 +2,9 @@
 (function () {
   const PEDACO_MIN = 15; // nao cria pedaco menor que isso no meio de tarefa grande
   const TETO_DIA = 480;  // 8 h agendadas por dia, padrao
+  const INTERVALO_MIN = 5; // pausa padrao entre blocos
+
+  const FORA_DA_AGENDA = ['concluida', 'cancelada', 'pausada'];
 
   function toMinutes(hhmm) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm == null ? '' : hhmm).trim());
@@ -57,11 +60,19 @@
     return juntos;
   }
 
+  // Tarefa que entra na agenda: nem feita, nem pausada, nem cancelada.
+  function entraNaAgenda(t) {
+    if (!t || Number(t.minutos) <= 0) return false;
+    if (typeof t.estado === 'string') return FORA_DA_AGENDA.indexOf(t.estado) < 0;
+    return !t.feito;
+  }
+
   function planejar(tarefas, disponibilidade, opcoes) {
     const opts = opcoes || {};
     const hoje = opts.hoje ? fromKey(opts.hoje) : new Date();
     const horizonte = Math.max(1, Math.min(60, Number(opts.horizonteDias) || 14));
     const tetoDia = Math.max(30, Number(opts.maxMinutosPorDia) || TETO_DIA);
+    const intervalo = Math.max(0, Math.min(60, Number(opts.intervaloMinutos) || 0));
 
     const dias = [];
     for (let i = 0; i < horizonte; i++) {
@@ -73,9 +84,7 @@
       });
     }
 
-    const pendentes = (tarefas || []).filter(function (t) {
-      return t && !t.feito && Number(t.minutos) > 0;
-    });
+    const pendentes = (tarefas || []).filter(entraNaAgenda);
 
     const ordenadas = pendentes.slice().sort(function (a, b) {
       const pa = a.prazo || '9999-12-31';
@@ -118,6 +127,12 @@
           });
 
           seg.inicio += usar;
+
+          // Pausa entre blocos, sem comer o teto do dia.
+          if (intervalo > 0 && seg.inicio + intervalo < seg.fim) {
+            seg.inicio += intervalo;
+          }
+
           dia.usado += usar;
           falta -= usar;
         }
@@ -136,6 +151,7 @@
     toMinutes: toMinutes,
     toHHMM: toHHMM,
     dateKey: dateKey,
-    fromKey: fromKey
+    fromKey: fromKey,
+    INTERVALO_MIN: INTERVALO_MIN
   };
 })();

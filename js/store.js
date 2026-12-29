@@ -2,19 +2,32 @@
 (function () {
   const KEY = 'nexora.life.v2';
   const LEGACY = 'nexora.life.v1';
-  const VERSION = 3;
-  const MAX_LOG = 80;
+  const VERSION = 4;
+  const MAX_EVENTOS = 600;
+  const MAX_FEITOS = 400;
 
   // A curva de nivel subiu 4x junto com a formula nova de XP.
-  // Quem estava no nivel 3 com 250 XP precisa de 1000 agora, entao xp antigo x4.
+  // Dado de versao anterior a 3 ainda esta na escala antiga e multiplica.
   const ESCALA_XP = 4;
+  const VERSAO_ESCALA_NOVA = 3;
+
+  const ESTADOS = ['pendente', 'em_andamento', 'pausada', 'concluida', 'cancelada'];
+  const FREQUENCIAS = ['diaria', 'dias', 'semanal'];
 
   function makeId() {
     return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   }
 
   function empty() {
-    return { version: VERSION, profile: null, availability: [], tasks: [], habits: [], xp: 0, log: [] };
+    return {
+      version: VERSION,
+      profile: null,
+      availability: [],
+      tasks: [],
+      habits: [],
+      xpEvents: [],
+      xp: 0
+    };
   }
 
   function cleanText(value, max) {
@@ -42,10 +55,101 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
   }
 
-  // XP salvo em versao anterior da escala. Multiplica para preservar o nivel.
+  function normalizarEtiquetas(valor) {
+    if (!Array.isArray(valor)) return [];
+
+    const vistos = {};
+    const out = [];
+
+    valor.forEach(function (item) {
+      const t = cleanText(item, 20).toLowerCase();
+      if (!t || vistos[t]) return;
+      vistos[t] = true;
+      if (out.length < 5) out.push(t);
+    });
+
+    return out;
+  }
+
+  function normalizarDias(valor) {
+    if (!Array.isArray(valor)) return [];
+
+    const vistos = {};
+    const out = [];
+
+    valor.forEach(function (d) {
+      const n = Math.round(Number(d));
+      if (!isFinite(n) || n < 0 || n > 6 || vistos[n]) return;
+      vistos[n] = true;
+      out.push(n);
+    });
+
+    return out.sort(function (a, b) { return a - b; });
+  }
+
+  function normalizarFeitos(valor) {
+    if (!Array.isArray(valor)) return [];
+
+    const vistos = {};
+    const out = [];
+
+    valor.forEach(function (k) {
+      const data = parseDate(k);
+      if (!data || vistos[data]) return;
+      vistos[data] = true;
+      out.push(data);
+    });
+
+    out.sort();
+    return out.slice(-MAX_FEITOS);
+  }
+
+  function normalizarEventos(valor, versao) {
+    if (!Array.isArray(valor)) return [];
+
+    return valor.map(function (e) {
+      if (!e || typeof e !== 'object') return null;
+      const texto = cleanText(e.texto, 140);
+      const bruto = Math.round(Number(e.valor) || 0);
+      if (!texto && !bruto) return null;
+
+      const valorFinal = versao >= VERSAO_ESCALA_NOVA ? bruto : bruto * ESCALA_XP;
+
+      return {
+        id: e.id ? String(e.id) : makeId(),
+        tipo: e.tipo === 'habito' ? 'habito' : (e.tipo === 'ajuste' ? 'ajuste' : 'tarefa'),
+        valor: valorFinal,
+        refId: e.refId ? String(e.refId) : null,
+        texto: texto,
+        at: typeof e.at === 'string' ? e.at : new Date().toISOString()
+      };
+    }).filter(Boolean).slice(0, MAX_EVENTOS);
+  }
+
+  // Converte o historico antigo (log) para o registro de XP.
+  function converterLog(log, versao) {
+    if (!Array.isArray(log)) return [];
+
+    return log.map(function (e) {
+      if (!e || typeof e !== 'object') return null;
+      const texto = cleanText(e.texto || e.text, 140);
+      const bruto = Math.round(Number(e.xp) || 0);
+      if (!texto && !bruto) return null;
+
+      return {
+        id: e.id ? String(e.id) : makeId(),
+        tipo: e.tipo === 'habito' || e.type === 'habit' ? 'habito' : 'tarefa',
+        valor: versao >= VERSAO_ESCALA_NOVA ? bruto : bruto * ESCALA_XP,
+        refId: null,
+        texto: texto,
+        at: typeof e.at === 'string' ? e.at : new Date().toISOString()
+      };
+    }).filter(Boolean).slice(0, MAX_EVENTOS);
+  }
+
   function escalarXp(valor, versao) {
     const n = Math.max(0, Math.round(Number(valor) || 0));
-    return versao >= VERSION ? n : n * ESCALA_XP;
+    return versao >= VERSAO_ESCALA_NOVA ? n : n * ESCALA_XP;
   }
 
   function normalize(raw) {
@@ -85,17 +189,30 @@
       if (!t || typeof t !== 'object') return null;
       const titulo = cleanText(t.titulo, 80);
       if (!titulo) return null;
+
+      let estado = ESTADOS.indexOf(t.estado) >= 0 ? t.estado : null;
+      if (!estado) estado = t.feito ? 'concluida' : 'pendente';
+
+      const xpGanho = typeof t.xpGanho === 'number' && isFinite(t.xpGanho)
+        ? Math.max(0, Math.round(t.xpGanho))
+        : null;
+
       return {
         id: t.id ? String(t.id) : makeId(),
         titulo: titulo,
+        descricao: cleanText(t.descricao, 500),
         minutos: toInt(t.minutos, 5, 600, 30),
         complexidade: toInt(t.complexidade, 1, 5, 3),
         prioridade: toInt(t.prioridade, 1, 3, 2),
         prazo: parseDate(t.prazo),
-        feito: Boolean(t.feito),
+        estado: estado,
+        feito: estado === 'concluida',
         feitoEm: typeof t.feitoEm === 'string' ? t.feitoEm : null,
+        xpGanho: xpGanho,
+        etiquetas: normalizarEtiquetas(t.etiquetas),
         origem: t.origem === 'plano' ? 'plano' : 'manual',
-        criadoEm: typeof t.criadoEm === 'string' ? t.criadoEm : new Date().toISOString()
+        criadoEm: typeof t.criadoEm === 'string' ? t.criadoEm : new Date().toISOString(),
+        atualizadoEm: typeof t.atualizadoEm === 'string' ? t.atualizadoEm : null
       };
     }).filter(Boolean);
 
@@ -103,31 +220,35 @@
       if (!h || typeof h !== 'object') return null;
       const titulo = cleanText(h.titulo || h.title, 80);
       if (!titulo) return null;
+
+      const frequencia = FREQUENCIAS.indexOf(h.frequencia) >= 0 ? h.frequencia : 'diaria';
+
+      let dias = normalizarDias(h.dias);
+      if (frequencia === 'dias' && dias.length === 0) dias = [1, 2, 3, 4, 5];
+      if (frequencia !== 'dias') dias = [];
+
+      let feitos = normalizarFeitos(h.feitos);
+      if (feitos.length === 0) {
+        const ultimo = parseDate(h.lastDone);
+        if (ultimo) feitos = [ultimo];
+      }
+
       return {
         id: h.id ? String(h.id) : makeId(),
         titulo: titulo,
+        descricao: cleanText(h.descricao, 300),
         xp: toInt(h.xp, 1, 200, 10),
+        frequencia: frequencia,
+        dias: dias,
+        feitos: feitos,
         streak: toInt(h.streak, 0, 100000, 0),
         bestStreak: toInt(h.bestStreak, 0, 100000, 0),
-        lastDone: typeof h.lastDone === 'string' ? h.lastDone : null,
         criadoEm: typeof h.criadoEm === 'string' ? h.criadoEm : new Date().toISOString()
       };
     }).filter(Boolean);
 
-    // O log antigo guarda o xp que foi dado na escala velha. Multiplica tambem.
-    const log = (Array.isArray(raw.log) ? raw.log : []).map(function (e) {
-      if (!e || typeof e !== 'object') return null;
-      const texto = cleanText(e.texto || e.text, 140);
-      if (!texto) return null;
-      const pontos = Math.round(Number(e.xp) || 0);
-      return {
-        id: e.id ? String(e.id) : makeId(),
-        tipo: e.tipo === 'habito' || e.type === 'habit' ? 'habito' : 'tarefa',
-        texto: texto,
-        xp: versao >= VERSION ? pontos : pontos * ESCALA_XP,
-        at: typeof e.at === 'string' ? e.at : new Date().toISOString()
-      };
-    }).filter(Boolean).slice(0, MAX_LOG);
+    let xpEvents = normalizarEventos(raw.xpEvents, versao);
+    if (xpEvents.length === 0) xpEvents = converterLog(raw.log, versao);
 
     return {
       version: VERSION,
@@ -135,8 +256,8 @@
       availability: availability,
       tasks: tasks,
       habits: habits,
-      xp: escalarXp(raw.xp, versao),
-      log: log
+      xpEvents: xpEvents,
+      xp: escalarXp(raw.xp, versao)
     };
   }
 
@@ -155,7 +276,7 @@
           complexidade: 3,
           prioridade: 2,
           prazo: null,
-          feito: Boolean(m.done),
+          estado: m.done ? 'concluida' : 'pendente',
           feitoEm: typeof m.doneAt === 'string' ? m.doneAt : null,
           origem: 'manual',
           criadoEm: typeof m.createdAt === 'string' ? m.createdAt : new Date().toISOString()
@@ -169,7 +290,7 @@
           xp: Number(h.xp) || 10,
           streak: Number(h.streak) || 0,
           bestStreak: Number(h.bestStreak) || 0,
-          lastDone: typeof h.lastDone === 'string' ? h.lastDone : null,
+          feitos: typeof h.lastDone === 'string' ? [h.lastDone] : [],
           criadoEm: typeof h.createdAt === 'string' ? h.createdAt : new Date().toISOString()
         };
       });
@@ -241,6 +362,7 @@
       Array.isArray(bruto.missions) ||
       Array.isArray(bruto.habits) ||
       Array.isArray(bruto.log) ||
+      Array.isArray(bruto.xpEvents) ||
       typeof bruto.xp !== 'undefined'
     );
 
@@ -264,6 +386,8 @@
     parseImport: parseImport,
     normalize: normalize,
     makeId: makeId,
+    ESTADOS: ESTADOS,
+    FREQUENCIAS: FREQUENCIAS,
     KEY: KEY
   };
 })();

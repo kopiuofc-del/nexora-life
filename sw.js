@@ -1,6 +1,6 @@
 /* Service worker do NEXORA LIFE: guarda o app para funcionar sem internet. */
 
-const CACHE = 'nexora-life-v2';
+const CACHE = 'nexora-life-v3';
 
 const ARQUIVOS = [
   './',
